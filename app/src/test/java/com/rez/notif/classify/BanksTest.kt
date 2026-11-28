@@ -2,6 +2,7 @@ package com.rez.notif.classify
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BanksTest {
@@ -35,6 +36,43 @@ class BanksTest {
         assertEquals("صندوق خانوادگی", b.name)
         assertEquals("پاسارگاد", Banks.shown("B.Pasargad 1111", names).name)
         assertEquals("9999", Banks.shown("9999", emptyMap()).name)
+    }
+
+    @Test fun arabicLettersAreTheSame() {
+        assertEquals("melli", Banks.of("بانك ملي ايران")?.id)
+        assertEquals("blu", Banks.of("+989999987641")?.id)
+    }
+
+    @Test fun detectsTheBankFromItsMessages() {
+        val melli = List(3) { "بانك ملي ايران\nبرداشت:1,200,000\nحساب:0101234567\nمانده:3,000,000\n12:30" }
+        assertEquals("melli", Banks.detect(melli)?.id)
+        val pad = listOf(
+            "*بانکداري ديجيتالي پاسارگاد*\nاقساط قرارداد 1 به مبلغ 100 ریال پرداخت گردید.",
+            "*بانکداري ديجيتالي پاسارگاد*\nشماره شبای مقصد: IR560560000000000000000001",
+            "*بانکداري ديجيتالي پاسارگاد*\nمانده: 2,000",
+        )
+        assertEquals("pasargad", Banks.detect(pad)?.id) // the Saman Sheba is the other side, not the bank
+        assertEquals("saman", Banks.detect(List(2) { "انتقال از 830-800-1234567-1\nمبلغ 1000" })?.id)
+        assertNull(Banks.detect(listOf("برداشت 1000")))
+    }
+
+    @Test fun numberSenderUsesWhatTheMessagesSay() {
+        val auto = mapOf("9830009417" to "melli", "B.Pasargad" to "saman")
+        val melli = Banks.shown("9830009417 1234", emptyMap(), auto = auto)
+        assertEquals("ملی", melli.name)
+        assertEquals("1234", melli.last4)
+        // A named sender keeps its own name.
+        assertEquals("pasargad", Banks.shown("B.Pasargad", emptyMap(), auto = auto).bank?.id)
+    }
+
+    @Test fun bluCredit() {
+        assertTrue(Banks.isCreditText("بلو\nخرید از اعتبار\nمبلغ: 500,000 ریال"))
+        assertTrue(!Banks.isCreditText("بلو\nخرید\nاعتبارسنجی ایران\nمبلغ: 50,000 ریال"))
+        val s = Banks.shown("Blu" + Banks.CREDIT, emptyMap())
+        assertEquals("اعتبار بلو", s.name)
+        assertEquals("blu", s.bank?.id)
+        assertTrue(Banks.isCredit("Blu" + Banks.CREDIT))
+        assertTrue(!Banks.isCredit("Blu"))
     }
 
     @Test fun splitsAccount() {

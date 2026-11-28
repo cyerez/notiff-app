@@ -287,6 +287,9 @@ private fun Header(v: Repository.HomeView?, jokes: Boolean) {
             )
             Spacer(Modifier.width(10.dp))
             Text(t("شاخ گاو"), color = g.accent, fontFamily = Lalezar, fontSize = 28.sp)
+            Spacer(Modifier.weight(1f))
+            // Top-left (opposite the cow): support the app.
+            DonateCoin()
         }
         Spacer(Modifier.height(14.dp))
         Text(t("موجودی همه‌ی حساب‌ها"), style = MaterialTheme.typography.bodySmall, color = g.textDim)
@@ -359,7 +362,8 @@ private fun BankCard(b: Ledger.Balance) {
         Spacer(Modifier.height(6.dp))
         Text(shortToman(b.rial), style = MaterialTheme.typography.titleMedium, color = g.text, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(shortTime(b.time), style = MaterialTheme.typography.labelSmall, color = g.textDim, maxLines = 1)
-        if (!fresh) Text(t("قدیمی؛ تو جمع نیست"), style = MaterialTheme.typography.labelSmall, color = g.moneyOut, maxLines = 1)
+        if (com.rez.notif.classify.Banks.isCredit(b.account)) Text(t("اعتبار؛ تو جمع نیست"), style = MaterialTheme.typography.labelSmall, color = g.accent2, maxLines = 1)
+        else if (!fresh) Text(t("قدیمی؛ تو جمع نیست"), style = MaterialTheme.typography.labelSmall, color = g.moneyOut, maxLines = 1)
         else if (bankUnknown(b.account)) Text(t("بزن، اسم بذار"), style = MaterialTheme.typography.labelSmall, color = g.accent, maxLines = 1)
     }
 }

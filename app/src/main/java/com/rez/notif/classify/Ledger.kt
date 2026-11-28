@@ -158,7 +158,9 @@ object Ledger {
         val internal = Spending.tag(withMoney.map { Spending.Tx(it.id, it.time, it.sender, it.text, it.out, it.inn) })
             .associate { it.tx.id to it.kind }
         return raws.map { r ->
-            val kind = internal[r.id] ?: Spending.kindOf(Spending.Tx(r.id, r.time, r.sender, r.text, r.out, r.inn))
+            // Paying back a credit line (Blu "بازپرداخت"): the purchases were already counted when they were made.
+            val repay = r.out > 0 && "بازپرداخت" in Banks.normFa(r.text)
+            val kind = if (repay) Spending.Kind.INTERNAL else internal[r.id] ?: Spending.kindOf(Spending.Tx(r.id, r.time, r.sender, r.text, r.out, r.inn))
             val party = partyOf(r.text, r.inn > 0 && r.out == 0L)
             val partyCard = party.removePrefix("card:").takeIf { party.startsWith("card:") }
             val category = when {
@@ -242,6 +244,7 @@ object Ledger {
 
     private val MONEY_HINTS = listOf("برداشت", "واریز", "خرید", "انتقال", "مبلغ", "پرداخت", "کسر", "انتقالی")
     private val CODE_HINTS = listOf("رمز", "کد ", "کد:", "رمز پویا", "otp")
+    private val NOTICE_HINTS = listOf("سررسید", "قسط‌بندی", "قسط بندی", "شارژ شد", "یادآوری", "خوش‌حساب", "خوش حساب")
 
     /**
      * A bank message that talks about money but [Money] could not read an amount from it.
@@ -251,6 +254,8 @@ object Ledger {
         if (parsed != null && (parsed.out > 0 || parsed.inn > 0)) return false
         val t = digits(text).lowercase()
         if (CODE_HINTS.any { it in t }) return false
+        // Reminders and notices ("۳ روز تا سررسید قسط", "اعتبار شارژ شد", "قسط‌بندی شد") are not transactions.
+        if (NOTICE_HINTS.any { it in Banks.normFa(t) }) return false
         if (MONEY_HINTS.none { it in t }) return false
         return Regex("[0-9][0-9,٬]{3,}").containsMatchIn(t)
     }
@@ -293,7 +298,7 @@ object Ledger {
     fun isFresh(b: Balance, now: Long) = now - b.time <= FRESH_MS
 
     /** Sum of the balances that are at most a week old. */
-    fun freshTotal(balances: List<Balance>, now: Long): Long = balances.filter { isFresh(it, now) }.sumOf { it.rial }
+    fun freshTotal(balances: List<Balance>, now: Long): Long = balances.filter { isFresh(it, now) && !Banks.isCredit(it.account) }.sumOf { it.rial }
 
     /** What one account holds, from the newest SMS that printed a balance ("مانده"). */
     data class Balance(val account: String, val rial: Long, val time: Long)

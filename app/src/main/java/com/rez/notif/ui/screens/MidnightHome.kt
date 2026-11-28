@@ -73,6 +73,9 @@ fun MidnightHeader(v: Repository.HomeView?, jokes: Boolean) {
             Image(painterResource(R.drawable.cow_cut), null, Modifier.size(38.dp))
             Spacer(Modifier.width(10.dp))
             Text(t("شاخ گاو"), color = g.text, fontFamily = Lalezar, fontSize = 22.sp)
+            Spacer(Modifier.weight(1f))
+            // Top-left (opposite the cow): support the app.
+            DonateCoin()
         }
         Spacer(Modifier.height(8.dp))
         Column(
@@ -115,7 +118,7 @@ fun MidnightHeader(v: Repository.HomeView?, jokes: Boolean) {
 fun MidnightBankCard(b: Ledger.Balance) {
     var naming by remember { mutableStateOf(false) }
     if (naming) BankNameDialog(b.account) { naming = false }
-    val shown = Banks.shown(b.account, BankNames.map)
+    val shown = Banks.shown(b.account, BankNames.map, auto = BankNames.auto)
     val base = shown.bank?.let { Color(it.color) } ?: Color(0xFF3A4A7A)
     val fresh = Ledger.isFresh(b, System.currentTimeMillis())
     Column(
@@ -136,7 +139,8 @@ fun MidnightBankCard(b: Ledger.Balance) {
         Spacer(Modifier.weight(1f))
         Text(shortToman(b.rial), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(
-            if (!fresh) t("قدیمی؛ تو جمع نیست") else shown.name + (shown.last4?.let { "   •••• " + fa(it) } ?: ""),
+            if (Banks.isCredit(b.account)) shown.name + t("  ·  تو جمع نیست")
+            else if (!fresh) t("قدیمی؛ تو جمع نیست") else shown.name + (shown.last4?.let { "   •••• " + fa(it) } ?: ""),
             style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1,
         )
     }

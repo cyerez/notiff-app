@@ -620,8 +620,16 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
 
     private fun ledgerRaw(i: Item): Ledger.Raw? {
         val text = ledgerText(i)
+        val base = if (i.source == Source.SMS) i.sender else "Blu"
+        // Blu keeps money (deposit) and a credit line apart: credit messages go to their own account,
+        // so credit spending does not change the deposit balance and credit never counts as money.
+        val bluish = i.source != Source.SMS || com.rez.notif.classify.Banks.of(i.sender)?.id == "blu"
+        val credit = bluish && com.rez.notif.classify.Banks.isCreditText(text)
+        // "اعتبار بلو ... شارژ شد": the credit line was refilled after a repayment; no money moved.
+        if (credit && "شارژ شد" in com.rez.notif.classify.Banks.normFa(text)) return null
         val m = Money.parse(text) ?: return null
-        return Ledger.Raw(i.id, i.timestamp, if (i.source == Source.SMS) i.sender else "Blu", text, m.out, m.inn, m.balance)
+        val sender = if (credit) "Blu" + com.rez.notif.classify.Banks.CREDIT else base
+        return Ledger.Raw(i.id, i.timestamp, sender, text, m.out, m.inn, m.balance)
     }
 
     /** Every ledger entry between [since] and [until]: bank SMS, Blu notifications and hand-entered ones. */
@@ -737,6 +745,12 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
             val now = System.currentTimeMillis()
             val all = ledgerEntries(now - 120L * 86_400_000L, Long.MAX_VALUE)
             val balances = Ledger.balances(all, now)
+            // Banks the app can tell from the messages themselves (name in the first line, account/card/Sheba formats).
+            BankNames.updateAuto(
+                all.filter { !it.manual }.groupBy { com.rez.notif.classify.Banks.split(it.account).first.removeSuffix(com.rez.notif.classify.Banks.CREDIT) }
+                    .mapNotNull { (sender, l) -> com.rez.notif.classify.Banks.detect(l.take(40).map { it.text })?.let { sender to it.id } }
+                    .toMap(),
+            )
             val weekEnd = now + 7 * 86_400_000L
             val next = ArrayList<Upcoming>()
             com.rez.notif.classify.Commitments.dueSoon(db.cheques(), now).forEach { q ->

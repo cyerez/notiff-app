@@ -20,6 +20,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +77,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.rez.notif.sms.DefaultSms
 import kotlinx.coroutines.launch
 
+/** One entry of the settings list: a colored icon, a title, a short summary of the current value. */
+private class SettingsGroup(
+    val id: String,
+    val title: String,
+    val summary: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val color: Color,
+    val content: @Composable () -> Unit,
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
@@ -77,13 +97,12 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
     val scope = rememberCoroutineScope()
     var syncMsg by remember { mutableStateOf<String?>(null) }
     var confirmWipe by remember { mutableStateOf(false) }
+    // Which group page is open (null = the list). Back closes the page first.
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = page != null) { page = null }
+    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
 
-    Column {
-        // As a bottom tab there is no back arrow, and the list leaves room for the bar.
-        GlassTopBar(title = t("تنظیمات و شخصی‌سازی"), onBack = if (embedded) null else nav::back)
-        LazyColumn(contentPadding = PaddingValues(bottom = if (embedded) 130.dp else 60.dp)) {
-            item { SectionTitle(t("ظاهر")) }
-            item {
+    val appearance: @Composable () -> Unit = {
                 GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Text("زبان / Language", style = MaterialTheme.typography.titleSmall, color = g.text)
                     Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,161 +147,157 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
                         }
                     }
                 }
-            }
-
-            item { SectionTitle(t("ماژول‌ها")) }
-            item {
-                GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
-                    ToggleRow(
-                        t("ماژول نوتیف و پیام‌ها"),
-                        t("مرتب کردن نوتیف‌ها و پیامک‌ها، مخفی کردن تبلیغ، خلاصه نوتیف و کپی کد. خاموش باشه، اپ به هیچ نوتیفی دست نمی‌زنه و فقط پیامک بانک (و نوتیف بلو) رو برای حساب و کتاب می‌خونه."),
-                        s.notifModule,
-                    ) { v ->
-                        repo.prefs.update { it.copy(notifModule = v) }
-                        if (!v) com.rez.notif.notif.SummaryNotifier.update(context)
-                    }
-                }
-            }
-            if (s.notifModule) {
-                item { SectionTitle(t("دسته‌ها و تبلیغ")) }
-                item {
+    }
+    val modules: @Composable () -> Unit = {
                     GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
-                        ToggleRow(t("مخفی کردن تبلیغ‌ها"), t("نوتیف تبلیغی (و نوتیف پیامک تبلیغی) فوراً پاک میشه و فقط در «تبلیغات مخفی‌شده» می‌مونه."), s.hideAds) { v ->
-                            repo.prefs.update { it.copy(hideAds = v) }
+                        ToggleRow(
+                            t("ماژول نوتیف و پیام‌ها"),
+                            t("مرتب کردن نوتیف‌ها و پیامک‌ها، مخفی کردن تبلیغ، خلاصه نوتیف و کپی کد. خاموش باشه، اپ به هیچ نوتیفی دست نمی‌زنه و فقط پیامک بانک (و نوتیف بلو) رو برای حساب و کتاب می‌خونه."),
+                            s.notifModule,
+                        ) { v ->
+                            repo.prefs.update { it.copy(notifModule = v) }
+                            if (!v) com.rez.notif.notif.SummaryNotifier.update(context)
                         }
-                        Spacer(Modifier.height(10.dp))
-                        ToggleRow(t("مخفی کردن فوری همه نوتیف‌ها"), t("هر نوتیف تازه همون لحظه از نوار بالای گوشی برداشته میشه و فقط توی دسته خودش در این اپ می‌مونه."), s.hideAll) { v ->
-                            repo.prefs.update { it.copy(hideAll = v) }
-                        }
-                        if (s.hideAll) {
-                            Spacer(Modifier.height(10.dp))
-                            Text(t("نوتیف چقدر روی نوار بمونه؟"), style = MaterialTheme.typography.titleSmall, color = g.text)
-                            Text(t("پیام‌های معمولی اول چند ثانیه می‌مونن که بخونیشون، بعد میرن توی اپ. تبلیغ همیشه فوری میره."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
-                            Spacer(Modifier.height(6.dp))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(0, 15, 30, 60, 120).forEach { sec ->
-                                    GlassChip(if (sec == 0) t("فوری") else if (sec < 60) fa(sec) + t(" ثانیه") else fa(sec / 60) + t(" دقیقه"), s.holdSeconds == sec, {
-                                        repo.prefs.update { it.copy(holdSeconds = sec) }
-                                    })
+                    }
+        if (s.notifModule) {
+            Spacer(Modifier.height(12.dp))
+                            GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                                ToggleRow(t("مخفی کردن تبلیغ‌ها"), t("نوتیف تبلیغی (و نوتیف پیامک تبلیغی) فوراً پاک میشه و فقط در «تبلیغات مخفی‌شده» می‌مونه."), s.hideAds) { v ->
+                                    repo.prefs.update { it.copy(hideAds = v) }
                                 }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            ToggleRow(t("ساعت هوشمند"), t("وقتی گوشی قفله نوتیف‌ها نمی‌رن تا روی ساعت بمونن. بعد از باز کردن قفل گوشی، مرتب میشن."), s.watchMode) { v ->
-                                repo.prefs.update { it.copy(watchMode = v) }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            ToggleRow(t("کد تأیید روی گوشی بمونه"), t("کد ورود و رمز پویا با دکمه «کپی کد» تا ۱۰ دقیقه روی نوار گوشی می‌مونه."), s.keepOtp) { v ->
-                                repo.prefs.update { it.copy(keepOtp = v) }
-                            }
-                            if (s.keepOtp) {
                                 Spacer(Modifier.height(10.dp))
-                                CodeBoxSettings(s.codeOverlay, s.codeSeconds, onOverlay = { v -> repo.prefs.update { it.copy(codeOverlay = v) } }, onSeconds = { sec -> repo.prefs.update { it.copy(codeSeconds = sec) } })
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(t("میس‌کال‌ها و پیام افراد منتخب هیچ‌وقت از نوار برداشته نمیشن و تا نخونی توی خانه می‌مونن."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
-                            Spacer(Modifier.height(10.dp))
-                            ToggleRow(t("یک نوتیف خلاصه"), t("به جای همه، یک نوتیف آروم از «شاخ گاو» میاد که میگه چی رسیده. با باز کردن اپ پاک میشه."), s.summary) { v ->
-                                repo.prefs.update { it.copy(summary = v) }
-                            }
-                            if (s.summary) {
-                                Spacer(Modifier.height(8.dp))
-                                Text(t("خلاصه کی بیاد؟"), style = MaterialTheme.typography.titleSmall, color = g.text)
-                                Text(t("اگه ساعت انتخاب کنی، خلاصه فقط همون ساعت‌ها با صدا میاد، نه بعد از هر نوتیف."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
+                                ToggleRow(t("مخفی کردن فوری همه نوتیف‌ها"), t("هر نوتیف تازه همون لحظه از نوار بالای گوشی برداشته میشه و فقط توی دسته خودش در این اپ می‌مونه."), s.hideAll) { v ->
+                                    repo.prefs.update { it.copy(hideAll = v) }
+                                }
+                                if (s.hideAll) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(t("نوتیف چقدر روی نوار بمونه؟"), style = MaterialTheme.typography.titleSmall, color = g.text)
+                                    Text(t("پیام‌های معمولی اول چند ثانیه می‌مونن که بخونیشون، بعد میرن توی اپ. تبلیغ همیشه فوری میره."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
+                                    Spacer(Modifier.height(6.dp))
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(0, 15, 30, 60, 120).forEach { sec ->
+                                            GlassChip(if (sec == 0) t("فوری") else if (sec < 60) fa(sec) + t(" ثانیه") else fa(sec / 60) + t(" دقیقه"), s.holdSeconds == sec, {
+                                                repo.prefs.update { it.copy(holdSeconds = sec) }
+                                            })
+                                        }
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    ToggleRow(t("ساعت هوشمند"), t("وقتی گوشی قفله نوتیف‌ها نمی‌رن تا روی ساعت بمونن. بعد از باز کردن قفل گوشی، مرتب میشن."), s.watchMode) { v ->
+                                        repo.prefs.update { it.copy(watchMode = v) }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    ToggleRow(t("کد تأیید روی گوشی بمونه"), t("کد ورود و رمز پویا با دکمه «کپی کد» تا ۱۰ دقیقه روی نوار گوشی می‌مونه."), s.keepOtp) { v ->
+                                        repo.prefs.update { it.copy(keepOtp = v) }
+                                    }
+                                    if (s.keepOtp) {
+                                        Spacer(Modifier.height(10.dp))
+                                        CodeBoxSettings(s.codeOverlay, s.codeSeconds, onOverlay = { v -> repo.prefs.update { it.copy(codeOverlay = v) } }, onSeconds = { sec -> repo.prefs.update { it.copy(codeSeconds = sec) } })
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(t("میس‌کال‌ها و پیام افراد منتخب هیچ‌وقت از نوار برداشته نمیشن و تا نخونی توی خانه می‌مونن."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
+                                    Spacer(Modifier.height(10.dp))
+                                    ToggleRow(t("یک نوتیف خلاصه"), t("به جای همه، یک نوتیف آروم از «شاخ گاو» میاد که میگه چی رسیده. با باز کردن اپ پاک میشه."), s.summary) { v ->
+                                        repo.prefs.update { it.copy(summary = v) }
+                                    }
+                                    if (s.summary) {
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(t("خلاصه کی بیاد؟"), style = MaterialTheme.typography.titleSmall, color = g.text)
+                                        Text(t("اگه ساعت انتخاب کنی، خلاصه فقط همون ساعت‌ها با صدا میاد، نه بعد از هر نوتیف."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
+                                        Spacer(Modifier.height(6.dp))
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            GlassChip(t("همون لحظه"), s.digestHours.isEmpty(), {
+                                                repo.prefs.update { it.copy(digestHours = emptySet()) }
+                                                com.rez.notif.notif.Digest.arm(context)
+                                            })
+                                            listOf(8, 13, 17, 21).forEach { h ->
+                                                GlassChip(t("ساعت ") + fa(h), h in s.digestHours, {
+                                                    repo.prefs.update { st -> st.copy(digestHours = if (h in st.digestHours) st.digestHours - h else st.digestHours + h) }
+                                                    com.rez.notif.notif.Digest.arm(context)
+                                                })
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                ToggleRow(t("مرتب کردن نوتیف‌ها موقع ورود"), t("با باز کردن اپ، نوتیف‌های قبلی هم با همین قانون‌ها از نوار گوشی پاک میشن."), s.clearOnOpen) { v ->
+                                    repo.prefs.update { it.copy(clearOnOpen = v) }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Text(t("ساعت سکوت"), style = MaterialTheme.typography.titleSmall, color = g.text)
+                                Text(t("توی این ساعت‌ها فقط کد تأیید و قانون‌های «همیشه نشون بده» روی گوشی میان؛ بقیه بی‌صدا توی اپ جمع میشن."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
                                 Spacer(Modifier.height(6.dp))
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    GlassChip(t("همون لحظه"), s.digestHours.isEmpty(), {
-                                        repo.prefs.update { it.copy(digestHours = emptySet()) }
-                                        com.rez.notif.notif.Digest.arm(context)
-                                    })
-                                    listOf(8, 13, 17, 21).forEach { h ->
-                                        GlassChip(t("ساعت ") + fa(h), h in s.digestHours, {
-                                            repo.prefs.update { st -> st.copy(digestHours = if (h in st.digestHours) st.digestHours - h else st.digestHours + h) }
-                                            com.rez.notif.notif.Digest.arm(context)
+                                    listOf(-1 to -1, 23 to 7, 0 to 8, 22 to 6).forEach { (from, to) ->
+                                        val label = if (from < 0) t("خاموش") else fa(from) + t(" تا ") + fa(to)
+                                        GlassChip(label, s.quietFrom == from && s.quietTo == to, { repo.prefs.update { it.copy(quietFrom = from, quietTo = to) } })
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    GlassButton(t("قانون‌ها"), onClick = { nav.go(Screen.Rules) }, primary = false)
+                                    GlassButton(t("افراد منتخب"), onClick = { nav.go(Screen.Vip) }, primary = false)
+                                    GlassButton(t("پاک‌سازی هوشمند"), onClick = { nav.go(Screen.Cleanup) }, primary = false)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Text(t("دسته‌های اصلی صفحه خانه"), style = MaterialTheme.typography.titleSmall, color = g.text)
+                                Spacer(Modifier.height(8.dp))
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Category.entries.filter { it != Category.ADS }.forEach { c ->
+                                        val on = c.id in s.mainCategories
+                                        GlassChip(t(c.label), on, color = c.tint, icon = c.icon, onClick = {
+                                            repo.prefs.update { st ->
+                                                st.copy(mainCategories = if (on) st.mainCategories - c.id else st.mainCategories + c.id)
+                                            }
                                         })
                                     }
                                 }
+                        }
+        }
+    }
+    val background: @Composable () -> Unit = {
+        BatteryCard(showWhenFine = true)
+        if (s.notifModule) {
+            Spacer(Modifier.height(12.dp))
+            SmsAppCard()
+        }
+    }
+    val security: @Composable () -> Unit = {
+        GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+                        ToggleRow(t("قفل با اثر انگشت"), t("موقع باز کردن اپ یه بار اثر انگشت یا رمز گوشی می‌خواد."), s.appLock) { v ->
+                            // Ask for the finger first, so nobody can turn the lock on or off without it.
+                            (context as? Activity)?.let { a ->
+                                AppLock.authenticate(a, if (v) t("روشن کردن قفل") else t("خاموش کردن قفل")) { ok ->
+                                    if (ok) repo.prefs.update { it.copy(appLock = v) }
+                                }
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        ToggleRow(t("مرتب کردن نوتیف‌ها موقع ورود"), t("با باز کردن اپ، نوتیف‌های قبلی هم با همین قانون‌ها از نوار گوشی پاک میشن."), s.clearOnOpen) { v ->
-                            repo.prefs.update { it.copy(clearOnOpen = v) }
+                        if (s.appLock) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(t("دوباره قفل بشه"), style = MaterialTheme.typography.titleSmall, color = g.text)
+                            FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RelockMode.entries.forEach { m ->
+                                    GlassChip(t(m.label), s.relock == m, { repo.prefs.update { it.copy(relock = m) } })
+                                }
+                            }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Text(t("ساعت سکوت"), style = MaterialTheme.typography.titleSmall, color = g.text)
-                        Text(t("توی این ساعت‌ها فقط کد تأیید و قانون‌های «همیشه نشون بده» روی گوشی میان؛ بقیه بی‌صدا توی اپ جمع میشن."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
-                        Spacer(Modifier.height(6.dp))
+        }
+    }
+    val backup: @Composable () -> Unit = {
+        GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+            Text(t("پشتیبان رمزدار از همه چیز، بردن داده‌ها به گوشی دیگه، و چیزهایی که اپ یاد گرفته."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
+            Spacer(Modifier.height(10.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(-1 to -1, 23 to 7, 0 to 8, 22 to 6).forEach { (from, to) ->
-                                val label = if (from < 0) t("خاموش") else fa(from) + t(" تا ") + fa(to)
-                                GlassChip(label, s.quietFrom == from && s.quietTo == to, { repo.prefs.update { it.copy(quietFrom = from, quietTo = to) } })
-                            }
+                            GlassButton(t("پشتیبان رمزدار"), onClick = { nav.go(Screen.Backup) }, primary = false)
+                            GlassButton(t("انتقال به گوشی دیگه"), onClick = { nav.go(Screen.Transfer) }, primary = false)
+                            GlassButton(t("یادگرفته‌ها"), onClick = { nav.go(Screen.Learned) }, primary = false)
+                            GlassButton(t("کیف پسورد"), onClick = { nav.go(Screen.Wallet) }, primary = false)
                         }
-                        Spacer(Modifier.height(10.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlassButton(t("قانون‌ها"), onClick = { nav.go(Screen.Rules) }, primary = false)
-                            GlassButton(t("افراد منتخب"), onClick = { nav.go(Screen.Vip) }, primary = false)
-                            GlassButton(t("پاک‌سازی هوشمند"), onClick = { nav.go(Screen.Cleanup) }, primary = false)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Text(t("دسته‌های اصلی صفحه خانه"), style = MaterialTheme.typography.titleSmall, color = g.text)
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Category.entries.filter { it != Category.ADS }.forEach { c ->
-                                val on = c.id in s.mainCategories
-                                GlassChip(t(c.label), on, color = c.tint, icon = c.icon, onClick = {
-                                    repo.prefs.update { st ->
-                                        st.copy(mainCategories = if (on) st.mainCategories - c.id else st.mainCategories + c.id)
-                                    }
-                                })
-                            }
-                        }
-                    }
-                }
-
-            }
-            item { BatteryCard() }
-            if (s.notifModule) {
-                item { SectionTitle(t("اپ پیامک گوشی")) }
-                item { SmsAppCard() }
-            }
-
-            item { SectionTitle(t("امنیت و پشتیبان")) }
-            item {
-                GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
-                    ToggleRow(t("قفل با اثر انگشت"), t("موقع باز کردن اپ یه بار اثر انگشت یا رمز گوشی می‌خواد."), s.appLock) { v ->
-                        // Ask for the finger first, so nobody can turn the lock on or off without it.
-                        (context as? Activity)?.let { a ->
-                            AppLock.authenticate(a, if (v) t("روشن کردن قفل") else t("خاموش کردن قفل")) { ok ->
-                                if (ok) repo.prefs.update { it.copy(appLock = v) }
-                            }
-                        }
-                    }
-                    if (s.appLock) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(t("دوباره قفل بشه"), style = MaterialTheme.typography.titleSmall, color = g.text)
-                        FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            RelockMode.entries.forEach { m ->
-                                GlassChip(t(m.label), s.relock == m, { repo.prefs.update { it.copy(relock = m) } })
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton(t("پشتیبان رمزدار"), onClick = { nav.go(Screen.Backup) }, primary = false)
-                        GlassButton(t("انتقال به گوشی دیگه"), onClick = { nav.go(Screen.Transfer) }, primary = false)
-                        GlassButton(t("یادگرفته‌ها"), onClick = { nav.go(Screen.Learned) }, primary = false)
-                        GlassButton(t("کیف پسورد"), onClick = { nav.go(Screen.Wallet) }, primary = false)
-                    }
-                }
-            }
-
-            item { SectionTitle(t("حمایت از برنامه")) }
-            item { DonateCard() }
-            item { SectionTitle(t("داده‌ها")) }
-            item {
+        }
+    }
+    val data: @Composable () -> Unit = {
                 GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Text(
-                        t("همه چیز فقط روی همین گوشی ذخیره میشه. این اپ اصلاً اجازه اینترنت نداره."),
+                        t("همه چیز فقط روی همین گوشی ذخیره میشه. اینترنت فقط برای گرفتن قیمت طلا و دلار استفاده میشه و هیچ اطلاعاتی از گوشی بیرون نمیره."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = g.textDim,
                     )
@@ -309,14 +324,47 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
                     }
                     syncMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = g.accent, modifier = Modifier.padding(top = 8.dp)) }
                 }
+    }
+    val about: @Composable () -> Unit = {
+        GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+            Text(t("شاخ گاو · نسخه ") + fa(version), style = MaterialTheme.typography.titleSmall, color = g.text)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                t("حساب و کتاب از روی پیامک بانک‌ها، شخصی و آفلاین. همه چیز فقط روی همین گوشی ذخیره میشه؛ اینترنت فقط برای قیمت طلا و دلار استفاده میشه."),
+                style = MaterialTheme.typography.bodySmall, color = g.textDim,
+            )
+        }
+    }
+
+    val modeLabel = when (s.themeMode) { ThemeMode.SYSTEM -> t("خودکار"); ThemeMode.LIGHT -> t("روشن"); ThemeMode.DARK -> t("تیره") }
+    val groups = listOf(
+        SettingsGroup("look", t("ظاهر"), t(s.style.label) + "  ·  " + modeLabel, Icons.Rounded.Palette, Color(0xFFE57BB8), appearance),
+        SettingsGroup("modules", t("نوتیف و ماژول‌ها"), if (s.notifModule) t("مرتب کردن نوتیف‌ها روشنه") else t("فقط حساب و کتاب"), Icons.Rounded.Notifications, Color(0xFF5B8CFF), modules),
+        SettingsGroup("bg", t("پس‌زمینه و پیامک"), t("بیدار ماندن اپ، اپ پیامک گوشی"), Icons.Rounded.BatteryChargingFull, Color(0xFF3FB27F), background),
+        SettingsGroup("lock", t("قفل و امنیت"), if (s.appLock) t("قفل اثر انگشت روشنه") else t("قفل خاموشه"), Icons.Rounded.Fingerprint, Color(0xFFF2A93B), security),
+        SettingsGroup("backup", t("پشتیبان و انتقال"), t("پشتیبان رمزدار، گوشی دیگه، کیف پسورد"), Icons.Rounded.Backup, Color(0xFF8E6CEF), backup),
+        SettingsGroup("data", t("داده‌ها"), t("همگام‌سازی، اسکن دوباره، پاک کردن"), Icons.Rounded.Storage, Color(0xFF26A6B5), data),
+        SettingsGroup("about", t("درباره‌ی شاخ گاو"), t("نسخه ") + fa(version), Icons.Rounded.Info, Color(0xFF9AA0A6), about),
+    )
+
+    Column {
+        val open = groups.firstOrNull { it.id == page }
+        if (open == null) {
+            // As a bottom tab there is no back arrow, and the list leaves room for the bar.
+            GlassTopBar(title = t("تنظیمات"), onBack = if (embedded) null else nav::back)
+            LazyColumn(
+                contentPadding = PaddingValues(top = 4.dp, bottom = if (embedded) 130.dp else 60.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item { SettingsHeader(version) }
+                item { GroupList(groups.subList(0, 3)) { page = it } }
+                item { GroupList(groups.subList(3, 6)) { page = it } }
+                item { GroupList(groups.subList(6, groups.size)) { page = it } }
             }
-            item {
-                Text(
-                    t("شاخ گاو · نسخه ") + fa(runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "") + t(" (آزمایشی)"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = g.textDim,
-                    modifier = Modifier.padding(22.dp),
-                )
+        } else {
+            GlassTopBar(title = open.title, subtitle = open.summary, onBack = { page = null })
+            LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = if (embedded) 130.dp else 60.dp)) {
+                item { open.content() }
             }
         }
     }
@@ -334,6 +382,59 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
             },
             dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text(t("نه")) } },
         )
+    }
+}
+
+/** Top of settings: the cow, the name and the version. */
+@Composable
+private fun SettingsHeader(version: String) {
+    val g = LocalGlass.current
+    GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), contentPadding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(com.rez.notif.R.drawable.cow_cut), null, Modifier.size(58.dp),
+            )
+            Spacer(Modifier.size(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t("شاخ گاو"), color = g.accent, fontFamily = com.rez.notif.ui.theme.Lalezar, fontSize = androidx.compose.ui.unit.TextUnit(26f, androidx.compose.ui.unit.TextUnitType.Sp))
+                Text(t("نسخه ") + fa(version), style = MaterialTheme.typography.labelMedium, color = g.textDim)
+                Text(t("همه چیز فقط روی همین گوشی"), style = MaterialTheme.typography.labelSmall, color = g.textDim)
+            }
+        }
+    }
+}
+
+/** A group of settings rows on one card, with thin lines between them (like a modern settings app). */
+@Composable
+private fun GroupList(items: List<SettingsGroup>, onPick: (String) -> Unit) {
+    val g = LocalGlass.current
+    GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), contentPadding = 6.dp) {
+        items.forEachIndexed { i, gr ->
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                    .clickable { onPick(gr.id) }
+                    .padding(horizontal = 10.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(40.dp).background(
+                        Brush.linearGradient(listOf(gr.color, gr.color.copy(alpha = 0.75f))),
+                        androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(gr.icon, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(gr.title, style = MaterialTheme.typography.titleSmall, color = g.text)
+                    Text(gr.summary, style = MaterialTheme.typography.bodySmall, color = g.textDim, maxLines = 1)
+                }
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = g.textDim)
+            }
+            if (i < items.lastIndex) Box(
+                Modifier.padding(start = 62.dp, end = 10.dp).fillMaxWidth().height(1.dp).background(g.textDim.copy(alpha = 0.15f)),
+            )
+        }
     }
 }
 
@@ -375,7 +476,7 @@ private fun AccentDot(a: Accent, selected: Boolean, onClick: () -> Unit) {
  * Shows a warning with a one-tap fix only while the app is not exempt.
  */
 @Composable
-private fun BatteryCard() {
+private fun BatteryCard(showWhenFine: Boolean = false) {
     val g = LocalGlass.current
     val context = LocalContext.current
     val pm = context.getSystemService(android.os.PowerManager::class.java)
@@ -383,8 +484,12 @@ private fun BatteryCard() {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         exempt = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
     }
-    if (exempt) return
-    SectionTitle(t("کار در پس‌زمینه"))
+    if (exempt) {
+        if (showWhenFine) GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Text(t("شاخ گاو در پس‌زمینه بیدار می‌مونه و پیامک‌ها رو از دست نمیده."), style = MaterialTheme.typography.titleSmall, color = g.text)
+        }
+        return
+    }
     GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), glow = Category.ADS.tint) {
         Text(t("گوشی ممکنه شاخ گاو رو بخوابونه و بعضی پیامک‌ها و نوتیف‌ها ذخیره نشن."), style = MaterialTheme.typography.titleSmall, color = g.text)
         Text(
@@ -477,34 +582,6 @@ private fun CodeBoxSettings(on: Boolean, seconds: Int, onOverlay: (Boolean) -> U
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(15, 20, 30, 45, 60).forEach { sec ->
             GlassChip(fa(sec) + t(" ثانیه"), seconds == sec, { onSeconds(sec) })
-        }
-    }
-}
-
-/** Support the app. Fill in [DONATE_URL] (a payment page) and/or [DONATE_CARD] (a card number) when rez sends them. */
-private const val DONATE_URL = ""
-private const val DONATE_CARD = ""
-
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun DonateCard() {
-    val g = LocalGlass.current
-    val context = LocalContext.current
-    GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), glow = g.accent) {
-        Text("Donate", style = MaterialTheme.typography.titleSmall, color = g.text)
-        Text(t("اگه شاخ گاو به کارت اومده، می‌تونی از ادامه ساختش حمایت کنی."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
-        Spacer(Modifier.height(10.dp))
-        if (DONATE_URL.isBlank() && DONATE_CARD.isBlank()) {
-            Text(t("راه حمایت به‌زودی اضافه میشه."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (DONATE_URL.isNotBlank()) GlassButton(t("حمایت"), onClick = {
-                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(DONATE_URL))) }
-            })
-            if (DONATE_CARD.isNotBlank()) GlassButton(t("کپی شماره کارت"), primary = false, onClick = {
-                context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("card", DONATE_CARD))
-                android.widget.Toast.makeText(context, t("شماره کارت کپی شد"), android.widget.Toast.LENGTH_SHORT).show()
-            })
         }
     }
 }

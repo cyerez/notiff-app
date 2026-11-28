@@ -127,6 +127,25 @@ class LedgerTest {
         assertEquals(listOf("Sepah 1234" to 42_000_000L, "Blu" to 8_500_000L), b.map { it.account to it.rial })
     }
 
+    @Test fun creditIsNotMoneyAndRepaymentIsNotSpentTwice() {
+        val now = 100L * 86_400_000L
+        val b = listOf(
+            Ledger.Balance("Blu", 30_000_000, now - 3_600_000L),
+            Ledger.Balance("Blu" + Banks.CREDIT, 80_000_000, now - 3_600_000L),
+        )
+        assertEquals(30_000_000L, Ledger.freshTotal(b, now))
+        val e = Ledger.build(
+            listOf(Ledger.Raw(1, now, "Blu", "بلو\nبازپرداخت اعتبار\nمبلغ: 9,000,000 ریال", 9_000_000, 0, null)),
+            emptyMap(), emptyMap(), emptySet(),
+        ).single()
+        assertEquals(Ledger.OWN, e.category)
+    }
+
+    @Test fun remindersAreNotUnreadable() {
+        assertTrue(!Ledger.unreadable("بلو\nرضا عزیز، ۳ روز تا سررسید قسط آذر ماه وام شما باقی مانده.\n۱۴۰۵.۰۹.۰۲", null))
+        assertTrue(!Ledger.unreadable("بلو\nاعتبار بلو به مبلغ ۵۰،۰۰۰،۰۰۰ ریال شارژ شد.", null))
+    }
+
     @Test fun totalLeavesOutBalancesOlderThanAWeek() {
         val now = 100L * 86_400_000L
         val b = listOf(

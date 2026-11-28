@@ -15,6 +15,12 @@ object BankNames {
     var map: Map<String, String> by mutableStateOf(emptyMap())
         private set
 
+    /** Banks found from the messages themselves (sender -> bank id), refreshed with the home screen. Not saved. */
+    var auto: Map<String, String> by mutableStateOf(emptyMap())
+        private set
+
+    fun updateAuto(m: Map<String, String>) { if (m != auto) auto = m }
+
     fun load(context: Context) {
         val sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         map = sp.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()

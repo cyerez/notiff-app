@@ -40,12 +40,12 @@ import com.rez.notif.ui.theme.LocalGlass
 
 /** "B.Pasargad 1234" -> "پاسارگاد ۱۲۳۴"; a name the user gave wins; unknown senders stay as they are. */
 fun bankLabel(account: String): String {
-    val s = Banks.shown(account, BankNames.map, I18n.isFa)
+    val s = Banks.shown(account, BankNames.map, I18n.isFa, BankNames.auto)
     return fa(if (s.last4 != null) s.name + " " + s.last4 else s.name)
 }
 
 /** True when the app could not tell the bank of this account (the user may name it). */
-fun bankUnknown(account: String): Boolean = Banks.shown(account, BankNames.map).bank == null
+fun bankUnknown(account: String): Boolean = Banks.shown(account, BankNames.map, auto = BankNames.auto).bank == null
 
 /** Lets the user name the sender of an account; the bank (and logo) is found from the name while typing. */
 @Composable
@@ -125,7 +125,7 @@ private fun logoOf(id: String): Int? = when (id) {
 /** The bank's logo on a small white tile; a colored circle with the first letter when there is no logo. */
 @Composable
 fun BankBadge(account: String, size: Dp = 36.dp) {
-    val shown = Banks.shown(account, BankNames.map, I18n.isFa)
+    val shown = Banks.shown(account, BankNames.map, I18n.isFa, BankNames.auto)
     val bank = shown.bank
     val logo = bank?.let { logoOf(it.id) }
     if (logo != null) {
@@ -134,7 +134,7 @@ fun BankBadge(account: String, size: Dp = 36.dp) {
         }
     } else {
         val color = bank?.let { Color(it.color) } ?: LocalGlass.current.textDim
-        val letter = fa(shown.name.trim().take(1)).ifEmpty { "؟" }
+        val letter = fa((bank?.let { if (I18n.isFa) it.fa else it.en } ?: shown.name).trim().take(1)).ifEmpty { "؟" }
         Box(Modifier.size(size).background(color, CircleShape), contentAlignment = Alignment.Center) {
             Text(letter, color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
         }
