@@ -74,6 +74,7 @@ object Ledger {
 
     /** Card or account numbers: "6037-99**-1234", "...1234", "0101234567". Plain amounts and dates are left out. */
     private val NUMBER = Regex("(?<![0-9,٬/:])([0-9*.]{2,}(?:[- ][0-9*]{2,}){0,4})(?![0-9,٬/:])")
+    private val DOTTED = Regex("[0-9]{3}[.][0-9]{3,4}[.][0-9]{6,8}[.][0-9]")
     private val ACCOUNT_WORDS = listOf("کارت", "حساب", "سپرده", "مقصد", "ش.ح", "شماره", "از", "به")
     private val TO_WORDS = listOf("به کارت", "به حساب", "مقصد", "به شماره", "گیرنده", "واریز به")
     private val MONEY_WORDS = listOf("مبلغ", "مانده", "موجودی", "ریال", "تومان", "بالانس")
@@ -87,6 +88,13 @@ object Ledger {
         for (m in NUMBER.findAll(t)) {
             val raw = m.groupValues[1]
             val ds = raw.filter { it.isDigit() }
+            // Dotted account numbers (Pasargad "205.800.12345678.1"): the last 4 digits of the serial (third part).
+            if (DOTTED.matches(raw)) {
+                val before = t.substring(maxOf(0, m.range.first - 22), m.range.first)
+                val near = before.takeLast(14)
+                out += Num(raw.split('.')[2].takeLast(4), TO_WORDS.any { it in near })
+                continue
+            }
             val tail = raw.takeLastWhile { it.isDigit() }
             val masked = '*' in raw || raw.startsWith("..")
             if (tail.length < 4) continue

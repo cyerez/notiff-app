@@ -31,6 +31,13 @@ class AccountInfoTest {
         assertEquals("melli", AccountInfo.bankId(AccountInfo(sheba = s)))
     }
 
+    @Test fun pasargadDottedAccount() {
+        val sms = "205.800.12345678.1\n-2,000,000\n0905_12:30\nمانده: 270,000"
+        assertEquals("B.Pasargad 5678", Ledger.accountOf("B.Pasargad", sms))
+        assertEquals("B.Pasargad 5678", Ledger.accountOf("B.Pasargad", "205.800.12345678.1\n+500,000\nمانده: 1,000", deposit = true))
+        assertEquals("205.800.12345678.1", AccountInfo.guess(listOf(sms, sms), "5678").accountNo)
+    }
+
     @Test fun guessFromMessages() {
         val melli = List(3) { "بانك ملي ايران\nبرداشت:1,200,000\nحساب:0101234567\nمانده:3,000,000" }
         assertEquals("0101234567", AccountInfo.guess(melli, null).accountNo)

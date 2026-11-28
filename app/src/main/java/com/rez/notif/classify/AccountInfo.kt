@@ -75,6 +75,7 @@ data class AccountInfo(
         }
 
         private val ACCOUNT = Regex("حساب\\s*(?:شماره)?\\s*[:：]?\\s*([0-9][0-9.\\-]{6,24}[0-9])")
+        private val DOTTED_LINE = Regex("^[0-9]{3}[.][0-9]{3,4}[.][0-9]{6,8}[.][0-9]$")
         private val MASKED_CARD = Regex("(?<![0-9])([0-9]{4})[- ]?([0-9]{2})[*xX]{2}[- ]?[*xX]{4}[- ]?([0-9]{4})(?![0-9])")
 
         /**
@@ -87,6 +88,8 @@ data class AccountInfo(
             for (raw in texts) {
                 val t = latin(Banks.normFa(raw))
                 ACCOUNT.findAll(t).forEach { m -> accounts.merge(m.groupValues[1], 1, Int::plus) }
+                // Pasargad writes the account alone on the first line: "205.800.12345678.1".
+                DOTTED_LINE.find(t.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim())?.let { accounts.merge(it.value, 1, Int::plus) }
                 MASKED_CARD.findAll(t).forEach { m ->
                     if (last4 == null || m.groupValues[3] == last4) cards.merge(m.groupValues[1] + m.groupValues[2] + "******" + m.groupValues[3], 1, Int::plus)
                 }
