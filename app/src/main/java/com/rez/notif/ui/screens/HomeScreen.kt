@@ -347,6 +347,7 @@ private fun AppsTab(nav: Navigator) {
         Tool("دخل و خرج", "درآمد و خرج ماه", Icons.Rounded.AccountBalanceWallet, Category.PERSONAL.tint, Screen.Budget),
         Tool("تقویم", "قسط، سفر و یادآور", Icons.Rounded.CalendarMonth, Category.SERVICES.tint, Screen.Calendar()),
         Tool("حساب دنگ", "سفر و دورهمی", Icons.Rounded.Groups, Category.SOCIAL.tint, Screen.Dong),
+        Tool("اشتراک با پارتنر", "حرفه‌ای", Icons.Rounded.Favorite, androidx.compose.ui.graphics.Color(0xFFE57BB8), Screen.Partner),
         Tool("کیف پسورد", "رمزها با اثر انگشت", Icons.Rounded.Key, ValuableColor, Screen.Wallet),
         Tool("متن از عکس", "بدون اینترنت", Icons.Rounded.DocumentScanner, Category.OTP.tint, Screen.Ocr()),
         Tool("آمار", "گزارش هفتگی و نمودارها", Icons.Rounded.BarChart, Category.SERVICES.tint, Screen.Stats),

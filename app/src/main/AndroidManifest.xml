@@ -81,6 +81,16 @@
             </intent-filter>
         </service>
 
+        <!-- Sharing the partner file with a messenger (Pro). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
         <receiver
             android:name=".widget.CalendarWidget"
             android:exported="false"

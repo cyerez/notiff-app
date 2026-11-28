@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,6 +75,13 @@ fun BackupScreen(nav: Navigator) {
         val uri = res.data?.data
         if (res.resultCode == Activity.RESULT_OK && uri != null) pending = BackupStep.IMPORT to uri
     }
+    // Pro: weekly auto backup to one file picked once (Google Drive or anywhere).
+    var auto by remember { mutableStateOf(com.rez.notif.backup.AutoBackup.state(context)) }
+    var autoUri by remember { mutableStateOf<Uri?>(null) }
+    val createAuto = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val uri = res.data?.data
+        if (res.resultCode == Activity.RESULT_OK && uri != null) autoUri = uri
+    }
 
     Column {
         GlassTopBar(title = t("پشتیبان"), onBack = nav::back)
@@ -107,6 +115,71 @@ fun BackupScreen(nav: Navigator) {
                     openFile.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
                 })
                 message?.let { Text(it, color = g.accent, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp)) }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    t("برای ذخیره در گوگل درایو: بعد از زدن دکمه، از منوی بالای صفحه‌ی انتخاب فایل «Drive» رو انتخاب کن (اپ گوگل درایو باید روی گوشی باشه)."),
+                    style = MaterialTheme.typography.bodySmall, color = g.textDim,
+                )
+            }
+            item {
+                Spacer(Modifier.height(14.dp))
+                GlassCard(Modifier.fillMaxWidth(), glow = if (auto.on) g.accent else null) {
+                    Text(t("پشتیبان خودکار هفتگی") + if (com.rez.notif.data.ProStore.isPro) "" else "  🔒", style = MaterialTheme.typography.titleSmall, color = g.text)
+                    Text(
+                        t("هر هفته، وقتی اپ رو باز می‌کنی، یه پشتیبان رمزدار توی همون فایلی که انتخاب کردی (مثلاً روی گوگل درایو) ذخیره میشه. کیف پسورد توش نیست؛ اون رو با پشتیبان دستی بگیر."),
+                        style = MaterialTheme.typography.bodySmall, color = g.textDim, modifier = Modifier.padding(top = 4.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    when {
+                        !com.rez.notif.data.ProStore.isPro -> GlassButton(t("شاخ گاو حرفه‌ای"), primary = false, onClick = { nav.go(com.rez.notif.ui.Screen.Pro) })
+                        !auto.on -> GlassButton(t("روشن کردن و انتخاب فایل"), onClick = {
+                            createAuto.launch(
+                                Intent(Intent.ACTION_CREATE_DOCUMENT)
+                                    .addCategory(Intent.CATEGORY_OPENABLE)
+                                    .setType("application/octet-stream")
+                                    .putExtra(Intent.EXTRA_TITLE, "shakhegav-auto.notifbak")
+                                    .addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION),
+                            )
+                        })
+                        else -> {
+                            Text(
+                                if (auto.last > 0) t("آخرین پشتیبان: ") + com.rez.notif.ui.components.fullTime(auto.last) else t("هنوز پشتیبانی گرفته نشده."),
+                                style = MaterialTheme.typography.bodySmall, color = g.text,
+                            )
+                            auto.error?.let { Text(t("خطای آخر: ") + it, style = MaterialTheme.typography.bodySmall, color = Category.ADS.tint) }
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GlassButton(t("الان بگیر"), enabled = !busy, onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        val ok = com.rez.notif.backup.AutoBackup.runIfDue(context, force = true)
+                                        auto = com.rez.notif.backup.AutoBackup.state(context)
+                                        message = if (ok) t("پشتیبان خودکار ذخیره شد.") else t("پشتیبان خودکار نشد.")
+                                        busy = false
+                                    }
+                                })
+                                GlassButton(t("خاموش"), primary = false, onClick = {
+                                    com.rez.notif.backup.AutoBackup.disable(context)
+                                    auto = com.rez.notif.backup.AutoBackup.state(context)
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    autoUri?.let { uri ->
+        AutoPasswordDialog(onDismiss = { autoUri = null }) { pass ->
+            com.rez.notif.backup.AutoBackup.enable(context, uri, pass)
+            autoUri = null
+            busy = true
+            scope.launch {
+                val ok = com.rez.notif.backup.AutoBackup.runIfDue(context, force = true)
+                auto = com.rez.notif.backup.AutoBackup.state(context)
+                message = if (ok) t("پشتیبان خودکار روشن شد و اولین پشتیبان ذخیره شد.") else t("پشتیبان خودکار نشد.")
+                busy = false
             }
         }
     }
@@ -166,6 +239,26 @@ fun BackupScreen(nav: Navigator) {
             dismissButton = { TextButton(onClick = { pending = null }) { Text(t("لغو")) } },
         )
     }
+}
+
+/** Password for the weekly auto backup (asked once, kept locked by the phone). */
+@Composable
+private fun AutoPasswordDialog(onDismiss: () -> Unit, onOk: (CharArray) -> Unit) {
+    var pass by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("رمز پشتیبان خودکار")) },
+        text = {
+            Column {
+                Text(t("این رمز برای باز کردن پشتیبان‌ها لازمه؛ جایی یادداشتش کن."), style = MaterialTheme.typography.bodySmall)
+                PasswordField(pass, { pass = it }, t("رمز"))
+                PasswordField(again, { again = it }, t("تکرار رمز"))
+            }
+        },
+        confirmButton = { TextButton(enabled = pass.length >= 4 && pass == again, onClick = { onOk(pass.toCharArray()) }) { Text(t("ذخیره")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("لغو")) } },
+    )
 }
 
 @Composable

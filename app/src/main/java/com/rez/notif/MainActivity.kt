@@ -92,6 +92,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Pro: the weekly auto backup, if it is due.
+        val app = applicationContext
+        Thread { kotlinx.coroutines.runBlocking { runCatching { com.rez.notif.backup.AutoBackup.runIfDue(app) } } }.start()
         // Catch SMS that arrived while the app was not running (for example right after a reboot).
         val repo = NotifApp.repo(this)
         if (!repo.prefs.current.firstScanDone) return

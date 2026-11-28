@@ -990,6 +990,43 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         changed()
     }
 
+    // ---------- partner (Pro) ----------
+
+    /** My summary for the partner: no SMS text, no card or account numbers. */
+    suspend fun partnerSnapshot(name: String): com.rez.notif.classify.PartnerShare.Snapshot {
+        val month = thisMonth()
+        val v = ledger(month)
+        return withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val all = ledgerEntries(now - 120L * 86_400_000L, Long.MAX_VALUE)
+            val spent = v.entries.filter { it.counted && it.out > 0 }
+            com.rez.notif.classify.PartnerShare.Snapshot(
+                name = name, made = now,
+                totalRial = Ledger.freshTotal(Ledger.balances(all, now), now),
+                month = month,
+                spentRial = spent.sumOf { it.out },
+                incomeRial = v.entries.filter { it.counted && it.inn > 0 }.sumOf { it.inn },
+                categories = spent.groupBy { it.category ?: "بی‌دسته" }.map { (c, l) -> c to l.sumOf { it.out } }.sortedByDescending { it.second },
+                plans = upcomingPlanNow(45).map { com.rez.notif.classify.PartnerShare.Plan(it.title, it.day, it.toman, it.kind.name) },
+                savings = db.goals().map { com.rez.notif.classify.PartnerShare.Saving(it.title, it.target, it.saved) },
+            )
+        }
+    }
+
+    /** The partner file: [partnerSnapshot] locked with [password]. */
+    suspend fun partnerFile(name: String, password: CharArray): ByteArray {
+        val s = partnerSnapshot(name)
+        return withContext(Dispatchers.IO) {
+            com.rez.notif.backup.BackupCrypto.encrypt(com.rez.notif.classify.PartnerShare.encode(s).toByteArray(Charsets.UTF_8), password)
+        }
+    }
+
+    /** Opens a partner file. Throws BackupCrypto errors on a wrong password; null when it is not a partner file. */
+    suspend fun readPartnerFile(uri: Uri, password: CharArray): com.rez.notif.classify.PartnerShare.Snapshot? = withContext(Dispatchers.IO) {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("cannot read file")
+        com.rez.notif.classify.PartnerShare.decode(String(com.rez.notif.backup.BackupCrypto.decrypt(bytes, password), Charsets.UTF_8))
+    }
+
     suspend fun trips(): List<com.rez.notif.classify.DongTrip> = withContext(Dispatchers.IO) { db.trips() }
 
     suspend fun trip(id: Long): com.rez.notif.classify.DongTrip? = withContext(Dispatchers.IO) { db.trips().firstOrNull { it.id == id } }
@@ -1456,12 +1493,13 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
     // ---------- backup ----------
 
     /** Writes a password-locked copy of everything in the app to [uri]. */
-    suspend fun exportBackup(uri: Uri, password: CharArray) = withContext(Dispatchers.IO) {
+    /** [includeWallet] false: the password wallet is left out (the weekly auto backup cannot ask for a fingerprint). */
+    suspend fun exportBackup(uri: Uri, password: CharArray, includeWallet: Boolean = true) = withContext(Dispatchers.IO) {
         val tmp = java.io.File(context.cacheDir, "backup.db")
         try {
             // Wallet secrets only open on this phone, so they go into the backup unlocked
             // (the whole backup file is locked with the backup password right after).
-            val wallet = if (db.walletCount() > 0) {
+            val wallet = if (includeWallet && db.walletCount() > 0) {
                 db.walletRows().map { (base, data) -> base to WalletVault.decrypt(data) }
             } else emptyList()
             db.snapshotTo(tmp)
