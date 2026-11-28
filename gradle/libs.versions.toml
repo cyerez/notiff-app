@@ -6,7 +6,7 @@ activityCompose = "1.9.3"
 composeBom = "2024.12.01"
 sqlcipher = "4.10.0"
 androidxSqlite = "2.2.0"
-tesseract = "4.7.0"
+tesseract = "4.9.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

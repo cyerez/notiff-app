@@ -1,3 +1,12 @@
+import java.util.Properties
+
+// Store (Bazaar) signing: a private key kept OUTSIDE the repo (../pro-key/release.properties, or the file named by
+// the SHAKHEGAV_SIGNING environment variable). Without it (e.g. on GitHub) release builds use the debug key.
+val releaseProps = Properties().apply {
+    val f = System.getenv("SHAKHEGAV_SIGNING")?.let { file(it) } ?: rootProject.file("../pro-key/release.properties")
+    if (f.exists()) { f.inputStream().use { load(it) }; setProperty("dir", f.parentFile.absolutePath) }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -24,6 +33,12 @@ android {
     // One fixed debug key in the repo, so every new build installs over the old one
     // (no uninstall, no lost data). Personal app only; this key is not secret.
     signingConfigs {
+        if (releaseProps.getProperty("storeFile") != null) create("store") {
+            storeFile = file(releaseProps.getProperty("dir") + "/" + releaseProps.getProperty("storeFile"))
+            storePassword = releaseProps.getProperty("storePassword")
+            keyAlias = releaseProps.getProperty("keyAlias")
+            keyPassword = releaseProps.getProperty("keyPassword")
+        }
         getByName("debug") {
             storeFile = file("notif-debug.jks")
             storePassword = "android"
@@ -35,8 +50,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Personal app: release is signed with the debug key so it installs directly.
-            signingConfig = signingConfigs.getByName("debug")
+            // The store key when it is on this computer, else the debug key.
+            signingConfig = signingConfigs.findByName("store") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

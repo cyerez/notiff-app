@@ -73,7 +73,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         AppLock.onReturn(NotifApp.repo(this).prefs.current.relock)
         // While the lock is on, the recent-apps preview stays blank.
-        setRecentsScreenshotEnabled(!NotifApp.repo(this).prefs.current.appLock)
+        // Android 13+ only (the app also runs on 12, where this call would crash).
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!NotifApp.repo(this).prefs.current.appLock)
     }
 
     override fun onDestroy() {

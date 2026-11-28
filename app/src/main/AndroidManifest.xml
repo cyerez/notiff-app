@@ -5,6 +5,8 @@
     <!-- SMS: read the inbox history and receive new messages -->
     <!-- Only for gold/dollar prices (data/PriceStore): a GET of a public price file, nothing about the user is sent. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Also on phones and tablets without a SIM (the SMS part then simply stays empty). -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />

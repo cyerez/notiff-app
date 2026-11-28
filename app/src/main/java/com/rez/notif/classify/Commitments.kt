@@ -76,7 +76,7 @@ object Commitments {
 
     /** CSV text with a UTF-8 byte-order mark, so Excel shows Persian correctly. */
     fun csv(header: List<String>, rows: List<List<String>>): String = buildString {
-        append('﻿')
+        append('\uFEFF')
         append(header.joinToString(",") { csvField(it) }).append("\r\n")
         rows.forEach { r -> append(r.joinToString(",") { csvField(it) }).append("\r\n") }
     }
