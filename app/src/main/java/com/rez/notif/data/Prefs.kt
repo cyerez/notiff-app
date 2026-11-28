@@ -10,17 +10,18 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** The look of the whole app. Each style has light and dark versions. More styles come in phase 3. */
-enum class AppStyle(val label: String) {
+/** [pro]: part of "شاخ گاو حرفه‌ای" (Pro). */
+enum class AppStyle(val label: String, val pro: Boolean = false) {
     PISTACHIO("پسته و زعفران"),
     GLASS("شیشه‌ای نئونی"),
     PEACH("کوهستان هلویی"),
     SEASONS("چهار فصل"),
-    CYBER("سایبرپانک"),
-    STEAM("استیم‌پانک"),
-    RETRO("رترو پیکسلی"),
-    MEADOW("دشت جیبلی"),
+    CYBER("سایبرپانک", pro = true),
+    STEAM("استیم‌پانک", pro = true),
+    RETRO("رترو پیکسلی", pro = true),
+    MEADOW("دشت جیبلی", pro = true),
     /** Test style (a bank-app look in deep blue glass); not the default. */
-    MIDNIGHT("آبی شب (آزمایشی)"),
+    MIDNIGHT("آبی شب (آزمایشی)", pro = true),
 }
 
 /** Which season the "four seasons" style shows. AUTO follows the Persian calendar (Farvardin = spring). */

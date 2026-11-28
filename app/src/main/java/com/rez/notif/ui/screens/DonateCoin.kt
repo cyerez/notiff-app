@@ -125,6 +125,11 @@ fun DonateDialog(onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t("بعداً")) } },
+        confirmButton = {
+            TextButton(onClick = { onDismiss(); com.rez.notif.ui.OpenRequests.open(com.rez.notif.ui.Screen.Pro) }) {
+                Text(if (com.rez.notif.data.ProStore.isPro) t("حرفه‌ای من") else t("شاخ گاو حرفه‌ای"), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("بعداً")) } },
     )
 }

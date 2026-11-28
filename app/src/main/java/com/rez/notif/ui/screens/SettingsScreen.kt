@@ -111,7 +111,11 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
                     Text(t("سبک"), style = MaterialTheme.typography.titleSmall, color = g.text)
                     FlowRow(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppStyle.entries.forEach { st ->
-                            GlassChip(t(st.label), s.style == st, { repo.prefs.update { it.copy(style = st) } })
+                            // Pro styles: a lock until Pro is open; tapping one shows what Pro gives.
+                            val locked = st.pro && !com.rez.notif.data.ProStore.isPro
+                            GlassChip(t(st.label) + if (locked) " 🔒" else "", s.style == st && !locked, {
+                                if (locked) nav.go(Screen.Pro) else repo.prefs.update { it.copy(style = st) }
+                            })
                         }
                     }
                     if (s.style == AppStyle.SEASONS) {
@@ -357,6 +361,26 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item { SettingsHeader(version) }
+                item {
+                    // Pro: one golden row on top.
+                    GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), contentPadding = 6.dp, onClick = { nav.go(Screen.Pro) }) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(40.dp).background(Brush.linearGradient(listOf(Color(0xFFF2A93B), Color(0xFFE0604E))), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("★", color = Color.White, style = MaterialTheme.typography.titleMedium) }
+                            Spacer(Modifier.size(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(t("شاخ گاو حرفه‌ای"), style = MaterialTheme.typography.titleSmall, color = g.text)
+                                Text(
+                                    if (com.rez.notif.data.ProStore.isPro) t("فعاله، ممنون از حمایتت!") else t("تم‌های ویژه، پشتیبان خودکار، اشتراک با پارتنر"),
+                                    style = MaterialTheme.typography.bodySmall, color = g.textDim, maxLines = 1,
+                                )
+                            }
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = g.textDim)
+                        }
+                    }
+                }
                 item { GroupList(groups.subList(0, 3)) { page = it } }
                 item { GroupList(groups.subList(3, 6)) { page = it } }
                 item { GroupList(groups.subList(6, groups.size)) { page = it } }
