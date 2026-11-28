@@ -68,6 +68,7 @@ import com.rez.notif.ui.theme.LocalGlass
 import com.rez.notif.R
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.foundation.layout.fillMaxSize
@@ -196,15 +197,21 @@ fun MoneyHomeScreen(nav: Navigator) {
         val midnight = g.style == com.rez.notif.data.AppStyle.MIDNIGHT
         var n = 0
         val i0 = n++
-        item { Box(Modifier.appear(i0, quiet())) { if (midnight) MidnightHeader(v, jokes = I18n.isFa) else Header(v, jokes = I18n.isFa) } }
+        item {
+            Box(Modifier.appear(i0, quiet())) {
+                if (midnight) Column {
+                    // The bank cards sit right under the big balance card, tucked in like cards in a wallet.
+                    Box(Modifier.zIndex(1f)) { MidnightHeader(v, jokes = I18n.isFa) }
+                    if (v != null && v.balances.isNotEmpty()) BankCardsRow(v, Modifier.pullUp(34.dp), topSpace = 24.dp)
+                } else Header(v, jokes = I18n.isFa)
+            }
+        }
         if (v == null) return@LazyColumn
 
-        // Bank cards
+        // Bank cards (in the night-blue style they are already under the balance card)
         val i1 = n++
-        if (v.balances.isNotEmpty()) item {
-            LazyRow(Modifier.appear(i1, calm), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(v.balances, key = { it.account }) { b -> if (midnight) MidnightBankCard(b) else BankCard(b) }
-            }
+        if (!midnight && v.balances.isNotEmpty()) item {
+            BankCardsRow(v, Modifier.appear(i1, quiet()))
         }
         val i2 = n++
         if (midnight) item { Box(Modifier.appear(i2, quiet())) { MidnightActions(nav) } }

@@ -86,6 +86,9 @@ fun BankNameDialog(account: String, onDismiss: () -> Unit) {
     )
 }
 
+/** The logo picture of a bank (transparent background), or null. */
+fun bankLogo(id: String): Int? = logoOf(id)
+
 private fun logoOf(id: String): Int? = when (id) {
     "ansar" -> R.drawable.bank_ansar
     "ayandeh" -> R.drawable.bank_ayandeh

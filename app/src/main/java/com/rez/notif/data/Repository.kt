@@ -734,6 +734,8 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         val next7: List<Upcoming>,
         /** Today's entries, newest first. */
         val today: List<Ledger.Entry>,
+        /** The newest money movement of each account (for the bank cards). */
+        val lastTx: Map<String, Ledger.Entry> = emptyMap(),
         /** Today's biggest spending (rial), for the "big spend" joke. */
         val bigToday: Long,
     )
@@ -780,6 +782,7 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
                 balances.sortedByDescending { Ledger.isFresh(it, now) }, Ledger.freshTotal(balances, now), v.left, v.daysLeft,
                 v.entries.filter { it.needsCategory }, v.categories,
                 next.sortedBy { it.due }, today,
+                all.filter { !it.manual && (it.out > 0 || it.inn > 0) }.groupBy { it.account }.mapValues { (_, l) -> l.maxBy { it.time } },
                 today.filter { it.counted }.maxOfOrNull { it.out } ?: 0,
             )
         }
