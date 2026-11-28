@@ -738,6 +738,8 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         val lastTx: Map<String, Ledger.Entry> = emptyMap(),
         /** Today's biggest spending (rial), for the "big spend" joke. */
         val bigToday: Long,
+        /** Card/account numbers each account's own SMS show (filled into the card when the user typed nothing). */
+        val guess: Map<String, com.rez.notif.classify.AccountInfo> = emptyMap(),
     )
 
     suspend fun home(): HomeView {
@@ -784,6 +786,12 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
                 next.sortedBy { it.due }, today,
                 all.filter { !it.manual && (it.out > 0 || it.inn > 0) }.groupBy { it.account }.mapValues { (_, l) -> l.maxBy { it.time } },
                 today.filter { it.counted }.maxOfOrNull { it.out } ?: 0,
+                guess = balances.associate { b ->
+                    b.account to com.rez.notif.classify.AccountInfo.guess(
+                        all.filter { it.account == b.account && !it.manual }.sortedByDescending { it.time }.take(60).map { it.text },
+                        com.rez.notif.classify.Banks.split(b.account).second,
+                    )
+                },
             )
         }
     }

@@ -201,9 +201,16 @@ fun MoneyHomeScreen(nav: Navigator) {
         item {
             Box(Modifier.appear(i0, quiet())) {
                 if (midnight) Column {
-                    MidnightHeader(v, jokes = I18n.isFa)
-                    // The bank cards right under the balance card: one at a time, the next one peeking in.
-                    if (v != null && v.balances.isNotEmpty()) BankCardsRow(v)
+                    HomeTopRow()
+                    // The main card and the bank cards are one deck, like playing cards; swipe to go through them.
+                    val count = 1 + (v?.balances?.size ?: 0)
+                    CardDeck(count, height = 270.dp) { i ->
+                        if (i == 0 || v == null) HeroCard(v, jokes = I18n.isFa, modifier = Modifier.fillMaxSize())
+                        else {
+                            val b = v.balances[i - 1]
+                            AccountCard(b, v.lastTx[b.account], v.guess[b.account])
+                        }
+                    }
                 } else Header(v, jokes = I18n.isFa)
             }
         }
@@ -215,7 +222,7 @@ fun MoneyHomeScreen(nav: Navigator) {
             BankCardsRow(v, Modifier.appear(i1, quiet()))
         }
         val i2 = n++
-        if (midnight) item { Box(Modifier.appear(i2, quiet())) { MidnightActions(nav) } }
+        // (The quick buttons are gone: they repeated the bottom bar and the Apps tab.)
         // Gold and dollar
         val i3 = n++
         item { Box(Modifier.appear(i3, quiet())) { PricesRow(pricesVersion) } }

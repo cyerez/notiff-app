@@ -52,7 +52,7 @@ import com.rez.notif.ui.theme.Lalezar
 import com.rez.notif.ui.theme.LocalGlass
 
 /** Where to send the Google email and the payment receipt (an email address or a Telegram id). Empty: not shown. */
-const val PRO_CONTACT = ""
+const val PRO_CONTACT = "info@liyosa.com"
 
 /**
  * "شاخ گاو حرفه‌ای": what Pro gives, and the three steps to unlock it:
@@ -139,11 +139,11 @@ fun ProScreen(nav: Navigator) {
                         if (ProStore.email.isNotBlank()) GlassButton(t("فرستادن درخواست"), primary = false, modifier = Modifier.padding(start = 40.dp, top = 6.dp), onClick = {
                             val text = t("سلام! برای «شاخ گاو حرفه‌ای» حمایت کردم. رسید پیوسته‌ست.") + "\n" + t("ایمیل گوگل: ") + ProStore.email
                             runCatching {
+                                // An email to the maker, ready to send (the receipt photo can be attached in the mail app).
                                 context.startActivity(
-                                    android.content.Intent.createChooser(
-                                        android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text),
-                                        t("فرستادن درخواست"),
-                                    ),
+                                    android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + PRO_CONTACT))
+                                        .putExtra(android.content.Intent.EXTRA_SUBJECT, t("درخواست شاخ گاو حرفه‌ای"))
+                                        .putExtra(android.content.Intent.EXTRA_TEXT, text),
                                 )
                             }
                         })

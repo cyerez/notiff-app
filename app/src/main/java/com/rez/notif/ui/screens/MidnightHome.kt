@@ -67,29 +67,44 @@ import com.rez.notif.ui.theme.LocalGlass
  */
 
 
+/** Top of the home: the cow and the name, and the support coin opposite them. */
+@Composable
+fun HomeTopRow() {
+    val g = LocalGlass.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Image(painterResource(R.drawable.cow_cut), null, Modifier.size(38.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(t("شاخ گاو"), color = g.text, fontFamily = Lalezar, fontSize = 22.sp)
+        Spacer(Modifier.weight(1f))
+        // Top-left (opposite the cow): support the app.
+        DonateCoin()
+    }
+}
+
 @Composable
 fun MidnightHeader(v: Repository.HomeView?, jokes: Boolean) {
+    Column(Modifier.fillMaxWidth()) {
+        HomeTopRow()
+        HeroCard(v, jokes, Modifier.padding(horizontal = 16.dp))
+    }
+}
+
+/** The main card: total of all accounts, what is left per day, and the joke. Fills [modifier]'s size in the deck. */
+@Composable
+fun HeroCard(v: Repository.HomeView?, jokes: Boolean, modifier: Modifier = Modifier) {
     val g = LocalGlass.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-            Image(painterResource(R.drawable.cow_cut), null, Modifier.size(38.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(t("شاخ گاو"), color = g.text, fontFamily = Lalezar, fontSize = 22.sp)
-            Spacer(Modifier.weight(1f))
-            // Top-left (opposite the cow): support the app.
-            DonateCoin()
-        }
-        Spacer(Modifier.height(8.dp))
+    run {
         Column(
-            Modifier.fillMaxWidth()
+            modifier.fillMaxWidth()
                 .softShadow(RoundedCornerShape(30.dp), g.accent.copy(alpha = 0.55f), blur = 30.dp, offsetY = 12.dp)
                 .clip(RoundedCornerShape(30.dp))
                 .background(Brush.linearGradient(listOf(lerpTo(g.accent, Color.White, 0.18f), g.accent, lerpTo(g.accent, Color(0xFF0B1230), 0.45f))))
                 // glossy light on the upper half, like the reference
                 .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.55f to Color.Transparent))
                 .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.3f))), RoundedCornerShape(30.dp))
-                .padding(vertical = 22.dp, horizontal = 18.dp),
+                .padding(vertical = 18.dp, horizontal = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 t("موجودی همه‌ی حساب‌ها"), style = MaterialTheme.typography.labelMedium, color = Color.White,
