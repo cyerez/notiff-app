@@ -47,7 +47,7 @@ import kotlinx.coroutines.delay
 
 /** Support the app. Fill in [DONATE_URL] (a payment page) and/or [DONATE_CARD] (a card number) when rez sends them. */
 const val DONATE_URL = ""
-const val DONATE_CARD = ""
+const val DONATE_CARD = "6219861979177762"
 
 /**
  * The coin at the top-left of the home screen. Every few seconds it turns once and bounces a little

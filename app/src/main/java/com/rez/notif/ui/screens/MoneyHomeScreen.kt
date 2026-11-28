@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -262,7 +263,7 @@ fun MoneyHomeScreen(nav: Navigator) {
         item(key = "todayt") { Box(Modifier.animateItem().appear(i6, quiet())) { SectionTitle(t("امروز")) } }
         if (v.today.isEmpty()) item(key = "today0") {
             EmptyCow(
-                if (I18n.isFa && playful) Jokes.pick(Jokes.EMPTY_SPENDING, System.currentTimeMillis() / 86_400_000L) else t("هنوز تراکنشی نیست."),
+                if (I18n.isFa && playful) remember { Jokes.fresh(Jokes.EMPTY_SPENDING, kotlin.random.Random(System.nanoTime())) } else t("هنوز تراکنشی نیست."),
                 calm || !playful,
                 Modifier.animateItem().appear(i6 + 1, quiet()).padding(horizontal = 20.dp, vertical = 8.dp),
             )
@@ -310,6 +311,22 @@ private fun Header(v: Repository.HomeView?, jokes: Boolean) {
     }
 }
 
+/** The last jokes shown on this phone, so the random pick does not repeat them soon. */
+internal object JokeMemory {
+    private const val KEEP = 40
+    private const val SEP = "\u0001"
+
+    fun recent(context: android.content.Context): Set<String> =
+        context.getSharedPreferences("jokes", android.content.Context.MODE_PRIVATE).getString("recent", "").orEmpty()
+            .split(SEP).filter { it.isNotEmpty() }.toSet()
+
+    fun shown(context: android.content.Context, line: String) {
+        val sp = context.getSharedPreferences("jokes", android.content.Context.MODE_PRIVATE)
+        val list = sp.getString("recent", "").orEmpty().split(SEP).filter { it.isNotEmpty() && it != line } + line
+        sp.edit().putString("recent", list.takeLast(KEEP).joinToString(SEP)).apply()
+    }
+}
+
 /**
  * Today's occasion (if any) and the line under the total: the occasion's quip, or a joke that fits the month.
  * Big and clear on a saffron (or dark glass on blue) pill. Nothing at serious moments.
@@ -329,10 +346,17 @@ internal fun JokePill(v: Repository.HomeView, jokes: Boolean, onBlue: Boolean) {
         )
     }
     if (!jokes) return
-    val line = Jokes.forHome(
-        totalToman = v.total / 10, perDayToman = v.left?.perDay, leftToman = v.left?.left, bigTodayRial = v.bigToday,
-        epochDay = today, occasionQuip = com.rez.notif.classify.Occasions.quip(today), mourning = mourning,
-    ) ?: return
+    val context = LocalContext.current
+    // A new random joke on every visit (and on a tap), never one of the last ones shown.
+    var shuffle by remember { mutableStateOf(0) }
+    val line = remember(v.total / 10_000_000, v.left?.left?.let { it < 0 }, v.bigToday >= 10_000_000, mourning, shuffle) {
+        val recent = JokeMemory.recent(context)
+        Jokes.forHome(
+            totalToman = v.total / 10, perDayToman = v.left?.perDay, leftToman = v.left?.left, bigTodayRial = v.bigToday,
+            occasionQuip = if (shuffle == 0) com.rez.notif.classify.Occasions.quip(today) else null, mourning = mourning,
+            rnd = kotlin.random.Random(System.nanoTime()), recent = recent,
+        )?.also { JokeMemory.shown(context, it) }
+    } ?: return
     JokeFlip(calmMotion()) {
         Spacer(Modifier.height(10.dp))
         Text(
@@ -342,6 +366,8 @@ internal fun JokePill(v: Repository.HomeView, jokes: Boolean, onBlue: Boolean) {
             modifier = Modifier
                 .softShadow(RoundedCornerShape(50), (if (onBlue) Color.Black else g.accent2).copy(alpha = 0.35f), blur = 10.dp, offsetY = 3.dp)
                 .background(if (onBlue) Color(0xFF0B1A4A).copy(alpha = 0.6f) else g.accent2, RoundedCornerShape(50))
+                .clip(RoundedCornerShape(50))
+                .clickable { shuffle++ }
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
