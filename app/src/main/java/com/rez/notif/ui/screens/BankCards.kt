@@ -67,8 +67,32 @@ private fun mix(a: Color, b: Color, f: Float) = Color(
 /** The row of bank cards. [topSpace]: empty room at the top of each card (it sits under the main card). */
 @Composable
 fun BankCardsRow(v: com.rez.notif.data.Repository.HomeView, modifier: Modifier = Modifier, topSpace: Dp = 0.dp) {
-    LazyRow(modifier, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(v.balances, key = { it.account }) { b -> WalletCard(b, v.lastTx[b.account], topSpace) }
+    val g = com.rez.notif.ui.theme.LocalGlass.current
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val width = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 56).dp
+    Column(modifier) {
+        LazyRow(
+            state = state,
+            flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(state),
+            contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(v.balances, key = { it.account }) { b -> WalletCard(b, v.lastTx[b.account], topSpace, width) }
+        }
+        // Which card is in view.
+        if (v.balances.size > 1) Row(Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // The card nearest the middle of the row is the one in view.
+            val at by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf {
+                val info = state.layoutInfo
+                val mid = (info.viewportStartOffset + info.viewportEndOffset) / 2
+                info.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - mid) }?.index ?: 0
+            } }
+            v.balances.indices.forEach { i ->
+                Box(
+                    Modifier.height(6.dp).width(if (i == at) 18.dp else 6.dp)
+                        .background(if (i == at) g.accent else g.textDim.copy(alpha = 0.35f), RoundedCornerShape(3.dp)),
+                )
+            }
+        }
     }
 }
 
@@ -77,7 +101,7 @@ fun BankCardsRow(v: com.rez.notif.data.Repository.HomeView, modifier: Modifier =
  * the balance, the last 4 digits, and the account's last money movement. Tap to name the account.
  */
 @Composable
-fun WalletCard(b: Ledger.Balance, last: Ledger.Entry?, topSpace: Dp = 0.dp) {
+fun WalletCard(b: Ledger.Balance, last: Ledger.Entry?, topSpace: Dp = 0.dp, width: Dp = 276.dp) {
     var naming by remember { mutableStateOf(false) }
     if (naming) BankNameDialog(b.account) { naming = false }
     val shown = Banks.shown(b.account, BankNames.map, I18n.isFa, BankNames.auto)
@@ -87,7 +111,7 @@ fun WalletCard(b: Ledger.Balance, last: Ledger.Entry?, topSpace: Dp = 0.dp) {
     val logo = shown.bank?.let { bankLogo(it.id) }
     val shape = RoundedCornerShape(24.dp)
     Box(
-        Modifier.padding(vertical = 10.dp).width(276.dp).height(164.dp + topSpace)
+        Modifier.padding(vertical = 10.dp).width(width).height(172.dp + topSpace)
             .alpha(if (fresh || credit) 1f else 0.6f)
             .softShadow(shape, mix(base, Color.Black, 0.4f).copy(alpha = 0.55f), blur = 18.dp, offsetY = 8.dp)
             .clip(shape)

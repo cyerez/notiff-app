@@ -194,15 +194,16 @@ fun MoneyHomeScreen(nav: Navigator) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val v = view
-        val midnight = g.style == com.rez.notif.data.AppStyle.MIDNIGHT
+        // Every style now has the night-blue home (balance card, bank cards, quick buttons) in its own colors.
+        val midnight = true
         var n = 0
         val i0 = n++
         item {
             Box(Modifier.appear(i0, quiet())) {
                 if (midnight) Column {
-                    // The bank cards sit right under the big balance card, tucked in like cards in a wallet.
-                    Box(Modifier.zIndex(1f)) { MidnightHeader(v, jokes = I18n.isFa) }
-                    if (v != null && v.balances.isNotEmpty()) BankCardsRow(v, Modifier.pullUp(34.dp), topSpace = 24.dp)
+                    MidnightHeader(v, jokes = I18n.isFa)
+                    // The bank cards right under the balance card: one at a time, the next one peeking in.
+                    if (v != null && v.balances.isNotEmpty()) BankCardsRow(v)
                 } else Header(v, jokes = I18n.isFa)
             }
         }

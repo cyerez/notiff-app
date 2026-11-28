@@ -18,6 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Groups
@@ -62,8 +66,6 @@ import com.rez.notif.ui.theme.LocalGlass
  * bank cards, and round quick actions. The rest of the home is shared with the other styles.
  */
 
-private val Blue = Color(0xFF2F6BFF)
-private val BlueDeep = Color(0xFF1A3FB8)
 
 @Composable
 fun MidnightHeader(v: Repository.HomeView?, jokes: Boolean) {
@@ -80,9 +82,9 @@ fun MidnightHeader(v: Repository.HomeView?, jokes: Boolean) {
         Spacer(Modifier.height(8.dp))
         Column(
             Modifier.fillMaxWidth()
-                .softShadow(RoundedCornerShape(30.dp), Blue.copy(alpha = 0.6f), blur = 30.dp, offsetY = 12.dp)
+                .softShadow(RoundedCornerShape(30.dp), g.accent.copy(alpha = 0.55f), blur = 30.dp, offsetY = 12.dp)
                 .clip(RoundedCornerShape(30.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF4C8DFF), Blue, BlueDeep)))
+                .background(Brush.linearGradient(listOf(lerpTo(g.accent, Color.White, 0.18f), g.accent, lerpTo(g.accent, Color(0xFF0B1230), 0.45f))))
                 // glossy light on the upper half, like the reference
                 .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.55f to Color.Transparent))
                 .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.3f))), RoundedCornerShape(30.dp))
@@ -155,27 +157,26 @@ private fun lerpTo(a: Color, b: Color, f: Float) = Color(
 fun MidnightActions(nav: Navigator) {
     val g = LocalGlass.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        QuickAction(Icons.Rounded.CalendarMonth, t("تقویم")) { nav.go(Screen.Calendar()) }
-        QuickAction(Icons.Rounded.AccountBalance, t("قسط و قبض")) { nav.go(Screen.Money) }
-        QuickAction(Icons.Rounded.Groups, t("دنگ")) { nav.go(Screen.Dong) }
-        QuickAction(Icons.Rounded.DocumentScanner, t("متن از عکس")) { nav.go(Screen.Ocr()) }
+        QuickAction(androidx.compose.material.icons.Icons.Outlined.CalendarMonth, t("تقویم")) { nav.go(Screen.Calendar()) }
+        QuickAction(androidx.compose.material.icons.Icons.Outlined.AccountBalance, t("قسط و قبض")) { nav.go(Screen.Money) }
+        QuickAction(androidx.compose.material.icons.Icons.Outlined.Groups, t("دنگ")) { nav.go(Screen.Dong) }
+        QuickAction(androidx.compose.material.icons.Icons.Outlined.DocumentScanner, t("متن از عکس")) { nav.go(Screen.Ocr()) }
     }
 }
 
+/** Minimal: a see-through glass circle with a thin edge and a thin icon in the theme color. */
 @Composable
 private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     val g = LocalGlass.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(78.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 4.dp)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 4.dp)) {
         Box(
-            Modifier.size(54.dp)
-                .softShadow(CircleShape, Blue.copy(alpha = 0.55f), blur = 16.dp, offsetY = 6.dp)
+            Modifier.size(48.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF4C8DFF), BlueDeep)))
-                .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.3f), 0.5f to Color.Transparent))
-                .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.1f))), CircleShape),
+                .background(if (g.isDark) Color.White.copy(alpha = 0.07f) else g.accent.copy(alpha = 0.08f))
+                .border(1.dp, g.accent.copy(alpha = 0.35f), CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
-        Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = g.text, maxLines = 1)
+        ) { Icon(icon, null, tint = g.accent, modifier = Modifier.size(22.dp)) }
+        Spacer(Modifier.height(5.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = g.textDim, maxLines = 1)
     }
 }

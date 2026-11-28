@@ -12,6 +12,8 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** The look of the whole app. Each style has light and dark versions. More styles come in phase 3. */
 /** [pro]: part of "شاخ گاو حرفه‌ای" (Pro). */
 enum class AppStyle(val label: String, val pro: Boolean = false) {
+    /** The default since 3.2: deep blue glass, bank-app look. */
+    MIDNIGHT("آبی شب"),
     PISTACHIO("پسته و زعفران"),
     GLASS("شیشه‌ای نئونی"),
     PEACH("کوهستان هلویی"),
@@ -20,8 +22,6 @@ enum class AppStyle(val label: String, val pro: Boolean = false) {
     STEAM("استیم‌پانک", pro = true),
     RETRO("رترو پیکسلی", pro = true),
     MEADOW("دشت جیبلی", pro = true),
-    /** Test style (a bank-app look in deep blue glass); not the default. */
-    MIDNIGHT("آبی شب (آزمایشی)", pro = true),
 }
 
 /** Which season the "four seasons" style shows. AUTO follows the Persian calendar (Farvardin = spring). */
@@ -49,7 +49,7 @@ data class Settings(
     val hideAds: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: Accent = Accent.NEON_BLUE,
-    val style: AppStyle = AppStyle.PISTACHIO,
+    val style: AppStyle = AppStyle.MIDNIGHT,
     val season: Season = Season.AUTO,
     /** Asked once for contacts access (to show names instead of numbers). */
     val contactsAsked: Boolean = false,
@@ -152,8 +152,9 @@ class Prefs(context: Context) {
         themeMode = runCatching { ThemeMode.valueOf(sp.getString("themeMode", null)!!) }.getOrDefault(ThemeMode.SYSTEM),
         accent = runCatching { Accent.valueOf(sp.getString("accent", null)!!) }.getOrDefault(Accent.NEON_BLUE),
         // v3 "شاخ گاو": everyone moves once to the calm default; the old themes stay in Settings.
-        style = if (!sp.getBoolean("style3", false)) AppStyle.PISTACHIO
-            else runCatching { AppStyle.valueOf(sp.getString("style", null)!!) }.getOrDefault(AppStyle.PISTACHIO),
+        // v3.2: everyone moves once to night blue (the new default); other styles stay in Settings.
+        style = if (!sp.getBoolean("style4", false)) AppStyle.MIDNIGHT
+            else runCatching { AppStyle.valueOf(sp.getString("style", null)!!) }.getOrDefault(AppStyle.MIDNIGHT),
         blockAdSms = sp.getBoolean("blockAdSms", false),
         phoneDelete = sp.getBoolean("phoneDelete", true),
         contactsAsked = sp.getBoolean("contactsAsked", false),
@@ -206,6 +207,7 @@ class Prefs(context: Context) {
             .putString("accent", s.accent.name)
             .putString("style", s.style.name)
             .putBoolean("style3", true)
+            .putBoolean("style4", true)
             .putString("season", s.season.name)
             .putBoolean("contactsAsked", s.contactsAsked)
             .putString("homeOrder", s.homeOrder.joinToString(","))

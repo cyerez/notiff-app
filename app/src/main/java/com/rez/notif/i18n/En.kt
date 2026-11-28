@@ -874,6 +874,7 @@ internal object En {
         "بانکش رو نشناختم؛ فقط اسم نشون داده میشه" to "Bank not recognized; only the name will show",
         "بزن، اسم بذار" to "Tap to name it",
         "قدیمی؛ تو جمع نیست" to "Old; not in the total",
+        "آبی شب" to "Night blue",
         "اعتبار" to "Credit",
         "قدیمی" to "Old",
         "اعتبار باقی‌مونده" to "Credit left",

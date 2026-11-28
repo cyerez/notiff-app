@@ -73,9 +73,15 @@ enum class Backdrop { BLOBS, CYBER, STEAM, PIXEL, MEADOW }
 fun GlassColors.soft(c: Color): Color = if (pastel > 0f) lerp(c, paper, pastel) else c
 
 /** The style really shown: a Pro style falls back to the calm default until Pro is unlocked. */
-fun effectiveStyle(s: Settings): AppStyle = if (s.style.pro && !com.rez.notif.data.ProStore.isPro) AppStyle.PISTACHIO else s.style
+fun effectiveStyle(s: Settings): AppStyle = if (s.style.pro && !com.rez.notif.data.ProStore.isPro) AppStyle.MIDNIGHT else s.style
 
-fun themeColors(dark: Boolean, settings: Settings): GlassColors = when (effectiveStyle(settings)) {
+/**
+ * Every style is built like night blue (glass cards with a soft shadow and a lit edge, the same home layout);
+ * each keeps its own colors and background picture.
+ */
+fun themeColors(dark: Boolean, settings: Settings): GlassColors = baseColors(dark, settings).copy(frame = Frame.MORPH)
+
+private fun baseColors(dark: Boolean, settings: Settings): GlassColors = when (effectiveStyle(settings)) {
     AppStyle.PISTACHIO -> pistachioColors(dark, settings.animations)
     AppStyle.GLASS -> glassColors(dark, settings.accent, settings.animations)
     AppStyle.PEACH -> peachColors(dark, settings.animations)
