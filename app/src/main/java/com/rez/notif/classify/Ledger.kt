@@ -203,6 +203,8 @@ object Ledger {
     fun gaps(entries: List<Entry>, minRial: Long = 100_000): List<Gap> {
         val out = ArrayList<Gap>()
         for ((account, list) in entries.groupBy { it.account }) {
+            // A credit line changes with purchases that only send a one-time password: not "missing SMS".
+            if (Banks.isCredit(account)) continue
             var lastBal: Long? = null
             var lastId = 0L
             var lastTime = 0L

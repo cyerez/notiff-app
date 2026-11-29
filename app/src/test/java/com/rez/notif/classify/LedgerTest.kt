@@ -141,6 +141,11 @@ class LedgerTest {
         assertEquals(Ledger.OWN, e.category)
     }
 
+    @Test fun noMissingSmsOnCredit() {
+        fun e(id: Long, t: Long, bal: Long) = Ledger.Entry(id, t, "Blu" + Banks.CREDIT, 1, 0, bal, Spending.Kind.OTHER_OUT, "", null)
+        assertTrue(Ledger.gaps(listOf(e(1, 1000, 9_000_000), e(2, 2000, 5_000_000))).isEmpty())
+    }
+
     @Test fun remindersAreNotUnreadable() {
         assertTrue(!Ledger.unreadable("بلو\nرضا عزیز، ۳ روز تا سررسید قسط آذر ماه وام شما باقی مانده.\n۱۴۰۵.۰۹.۰۲", null))
         assertTrue(!Ledger.unreadable("بلو\nاعتبار بلو به مبلغ ۵۰،۰۰۰،۰۰۰ ریال شارژ شد.", null))
