@@ -74,6 +74,7 @@ object Ledger {
 
     /** Card or account numbers: "6037-99**-1234", "...1234", "0101234567". Plain amounts and dates are left out. */
     private val NUMBER = Regex("(?<![0-9,٬/:])([0-9*.]{2,}(?:[- ][0-9*]{2,}){0,4})(?![0-9,٬/:])")
+    private val DOTTED = Regex("[0-9]{3}[.][0-9]{3,4}[.][0-9]{6,8}[.][0-9]")
     private val ACCOUNT_WORDS = listOf("کارت", "حساب", "سپرده", "مقصد", "ش.ح", "شماره", "از", "به")
     private val TO_WORDS = listOf("به کارت", "به حساب", "مقصد", "به شماره", "گیرنده", "واریز به")
     private val MONEY_WORDS = listOf("مبلغ", "مانده", "موجودی", "ریال", "تومان", "بالانس")
@@ -87,6 +88,13 @@ object Ledger {
         for (m in NUMBER.findAll(t)) {
             val raw = m.groupValues[1]
             val ds = raw.filter { it.isDigit() }
+            // Dotted account numbers (Pasargad "205.800.12345678.1"): the last 4 digits of the serial (third part).
+            if (DOTTED.matches(raw)) {
+                val before = t.substring(maxOf(0, m.range.first - 22), m.range.first)
+                val near = before.takeLast(14)
+                out += Num(raw.split('.')[2].takeLast(4), TO_WORDS.any { it in near })
+                continue
+            }
             val tail = raw.takeLastWhile { it.isDigit() }
             val masked = '*' in raw || raw.startsWith("..")
             if (tail.length < 4) continue
@@ -158,7 +166,9 @@ object Ledger {
         val internal = Spending.tag(withMoney.map { Spending.Tx(it.id, it.time, it.sender, it.text, it.out, it.inn) })
             .associate { it.tx.id to it.kind }
         return raws.map { r ->
-            val kind = internal[r.id] ?: Spending.kindOf(Spending.Tx(r.id, r.time, r.sender, r.text, r.out, r.inn))
+            // Paying back a credit line (Blu "بازپرداخت"): the purchases were already counted when they were made.
+            val repay = r.out > 0 && "بازپرداخت" in Banks.normFa(r.text)
+            val kind = if (repay) Spending.Kind.INTERNAL else internal[r.id] ?: Spending.kindOf(Spending.Tx(r.id, r.time, r.sender, r.text, r.out, r.inn))
             val party = partyOf(r.text, r.inn > 0 && r.out == 0L)
             val partyCard = party.removePrefix("card:").takeIf { party.startsWith("card:") }
             val category = when {
@@ -193,6 +203,8 @@ object Ledger {
     fun gaps(entries: List<Entry>, minRial: Long = 100_000): List<Gap> {
         val out = ArrayList<Gap>()
         for ((account, list) in entries.groupBy { it.account }) {
+            // A credit line changes with purchases that only send a one-time password: not "missing SMS".
+            if (Banks.isCredit(account)) continue
             var lastBal: Long? = null
             var lastId = 0L
             var lastTime = 0L
@@ -242,6 +254,7 @@ object Ledger {
 
     private val MONEY_HINTS = listOf("برداشت", "واریز", "خرید", "انتقال", "مبلغ", "پرداخت", "کسر", "انتقالی")
     private val CODE_HINTS = listOf("رمز", "کد ", "کد:", "رمز پویا", "otp")
+    private val NOTICE_HINTS = listOf("سررسید", "قسط‌بندی", "قسط بندی", "شارژ شد", "یادآوری", "خوش‌حساب", "خوش حساب")
 
     /**
      * A bank message that talks about money but [Money] could not read an amount from it.
@@ -251,6 +264,8 @@ object Ledger {
         if (parsed != null && (parsed.out > 0 || parsed.inn > 0)) return false
         val t = digits(text).lowercase()
         if (CODE_HINTS.any { it in t }) return false
+        // Reminders and notices ("۳ روز تا سررسید قسط", "اعتبار شارژ شد", "قسط‌بندی شد") are not transactions.
+        if (NOTICE_HINTS.any { it in Banks.normFa(t) }) return false
         if (MONEY_HINTS.none { it in t }) return false
         return Regex("[0-9][0-9,٬]{3,}").containsMatchIn(t)
     }
@@ -293,7 +308,7 @@ object Ledger {
     fun isFresh(b: Balance, now: Long) = now - b.time <= FRESH_MS
 
     /** Sum of the balances that are at most a week old. */
-    fun freshTotal(balances: List<Balance>, now: Long): Long = balances.filter { isFresh(it, now) }.sumOf { it.rial }
+    fun freshTotal(balances: List<Balance>, now: Long): Long = balances.filter { isFresh(it, now) && !Banks.isCredit(it.account) }.sumOf { it.rial }
 
     /** What one account holds, from the newest SMS that printed a balance ("مانده"). */
     data class Balance(val account: String, val rial: Long, val time: Long)

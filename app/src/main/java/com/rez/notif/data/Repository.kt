@@ -620,8 +620,16 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
 
     private fun ledgerRaw(i: Item): Ledger.Raw? {
         val text = ledgerText(i)
+        val base = if (i.source == Source.SMS) i.sender else "Blu"
+        // Blu keeps money (deposit) and a credit line apart: credit messages go to their own account,
+        // so credit spending does not change the deposit balance and credit never counts as money.
+        val bluish = i.source != Source.SMS || com.rez.notif.classify.Banks.of(i.sender)?.id == "blu"
+        val credit = bluish && com.rez.notif.classify.Banks.isCreditText(text)
+        // "اعتبار بلو ... شارژ شد": the credit line was refilled after a repayment; no money moved.
+        if (credit && "شارژ شد" in com.rez.notif.classify.Banks.normFa(text)) return null
         val m = Money.parse(text) ?: return null
-        return Ledger.Raw(i.id, i.timestamp, if (i.source == Source.SMS) i.sender else "Blu", text, m.out, m.inn, m.balance)
+        val sender = if (credit) "Blu" + com.rez.notif.classify.Banks.CREDIT else base
+        return Ledger.Raw(i.id, i.timestamp, sender, text, m.out, m.inn, m.balance)
     }
 
     /** Every ledger entry between [since] and [until]: bank SMS, Blu notifications and hand-entered ones. */
@@ -726,8 +734,12 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         val next7: List<Upcoming>,
         /** Today's entries, newest first. */
         val today: List<Ledger.Entry>,
+        /** The newest money movement of each account (for the bank cards). */
+        val lastTx: Map<String, Ledger.Entry> = emptyMap(),
         /** Today's biggest spending (rial), for the "big spend" joke. */
         val bigToday: Long,
+        /** Card/account numbers each account's own SMS show (filled into the card when the user typed nothing). */
+        val guess: Map<String, com.rez.notif.classify.AccountInfo> = emptyMap(),
     )
 
     suspend fun home(): HomeView {
@@ -737,6 +749,12 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
             val now = System.currentTimeMillis()
             val all = ledgerEntries(now - 120L * 86_400_000L, Long.MAX_VALUE)
             val balances = Ledger.balances(all, now)
+            // Banks the app can tell from the messages themselves (name in the first line, account/card/Sheba formats).
+            BankNames.updateAuto(
+                all.filter { !it.manual }.groupBy { com.rez.notif.classify.Banks.split(it.account).first.removeSuffix(com.rez.notif.classify.Banks.CREDIT) }
+                    .mapNotNull { (sender, l) -> com.rez.notif.classify.Banks.detect(l.take(40).map { it.text })?.let { sender to it.id } }
+                    .toMap(),
+            )
             val weekEnd = now + 7 * 86_400_000L
             val next = ArrayList<Upcoming>()
             com.rez.notif.classify.Commitments.dueSoon(db.cheques(), now).forEach { q ->
@@ -766,7 +784,14 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
                 balances.sortedByDescending { Ledger.isFresh(it, now) }, Ledger.freshTotal(balances, now), v.left, v.daysLeft,
                 v.entries.filter { it.needsCategory }, v.categories,
                 next.sortedBy { it.due }, today,
+                all.filter { !it.manual && (it.out > 0 || it.inn > 0) }.groupBy { it.account }.mapValues { (_, l) -> l.maxBy { it.time } },
                 today.filter { it.counted }.maxOfOrNull { it.out } ?: 0,
+                guess = balances.associate { b ->
+                    b.account to com.rez.notif.classify.AccountInfo.guess(
+                        all.filter { it.account == b.account && !it.manual }.sortedByDescending { it.time }.take(60).map { it.text },
+                        com.rez.notif.classify.Banks.split(b.account).second,
+                    )
+                },
             )
         }
     }
@@ -974,6 +999,43 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         db.deleteEvent(id)
         com.rez.notif.notif.Reminders.cancelEvent(context, id)
         changed()
+    }
+
+    // ---------- partner (Pro) ----------
+
+    /** My summary for the partner: no SMS text, no card or account numbers. */
+    suspend fun partnerSnapshot(name: String): com.rez.notif.classify.PartnerShare.Snapshot {
+        val month = thisMonth()
+        val v = ledger(month)
+        return withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val all = ledgerEntries(now - 120L * 86_400_000L, Long.MAX_VALUE)
+            val spent = v.entries.filter { it.counted && it.out > 0 }
+            com.rez.notif.classify.PartnerShare.Snapshot(
+                name = name, made = now,
+                totalRial = Ledger.freshTotal(Ledger.balances(all, now), now),
+                month = month,
+                spentRial = spent.sumOf { it.out },
+                incomeRial = v.entries.filter { it.counted && it.inn > 0 }.sumOf { it.inn },
+                categories = spent.groupBy { it.category ?: "بی‌دسته" }.map { (c, l) -> c to l.sumOf { it.out } }.sortedByDescending { it.second },
+                plans = upcomingPlanNow(45).map { com.rez.notif.classify.PartnerShare.Plan(it.title, it.day, it.toman, it.kind.name) },
+                savings = db.goals().map { com.rez.notif.classify.PartnerShare.Saving(it.title, it.target, it.saved) },
+            )
+        }
+    }
+
+    /** The partner file: [partnerSnapshot] locked with [password]. */
+    suspend fun partnerFile(name: String, password: CharArray): ByteArray {
+        val s = partnerSnapshot(name)
+        return withContext(Dispatchers.IO) {
+            com.rez.notif.backup.BackupCrypto.encrypt(com.rez.notif.classify.PartnerShare.encode(s).toByteArray(Charsets.UTF_8), password)
+        }
+    }
+
+    /** Opens a partner file. Throws BackupCrypto errors on a wrong password; null when it is not a partner file. */
+    suspend fun readPartnerFile(uri: Uri, password: CharArray): com.rez.notif.classify.PartnerShare.Snapshot? = withContext(Dispatchers.IO) {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("cannot read file")
+        com.rez.notif.classify.PartnerShare.decode(String(com.rez.notif.backup.BackupCrypto.decrypt(bytes, password), Charsets.UTF_8))
     }
 
     suspend fun trips(): List<com.rez.notif.classify.DongTrip> = withContext(Dispatchers.IO) { db.trips() }
@@ -1442,12 +1504,13 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
     // ---------- backup ----------
 
     /** Writes a password-locked copy of everything in the app to [uri]. */
-    suspend fun exportBackup(uri: Uri, password: CharArray) = withContext(Dispatchers.IO) {
+    /** [includeWallet] false: the password wallet is left out (the weekly auto backup cannot ask for a fingerprint). */
+    suspend fun exportBackup(uri: Uri, password: CharArray, includeWallet: Boolean = true) = withContext(Dispatchers.IO) {
         val tmp = java.io.File(context.cacheDir, "backup.db")
         try {
             // Wallet secrets only open on this phone, so they go into the backup unlocked
             // (the whole backup file is locked with the backup password right after).
-            val wallet = if (db.walletCount() > 0) {
+            val wallet = if (includeWallet && db.walletCount() > 0) {
                 db.walletRows().map { (base, data) -> base to WalletVault.decrypt(data) }
             } else emptyList()
             db.snapshotTo(tmp)

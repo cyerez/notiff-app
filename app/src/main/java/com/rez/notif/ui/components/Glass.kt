@@ -158,7 +158,7 @@ fun Modifier.glassSurface(shape: Shape = GlassShape, glow: Color? = null, elevat
             .border(2.5.dp, glow ?: g.edge, sh)
         // Glassmorphism: deep soft shadow, see-through fill with a diagonal shine, an edge lit from the top-left.
         Frame.MORPH -> this
-            .softShadow(sh, color = glow?.copy(alpha = 0.45f) ?: Color(0xFF02061A).copy(alpha = 0.6f), blur = elevation * 1.6f, offsetY = elevation / 2)
+            .softShadow(sh, color = glow?.copy(alpha = 0.45f) ?: if (g.isDark) Color(0xFF02061A).copy(alpha = 0.6f) else Color(0xFF1E3A8A).copy(alpha = 0.16f), blur = elevation * 1.6f, offsetY = elevation / 2)
             .background(fill, sh)
             .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f), Color.Transparent)), sh)
             .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.06f), Color(0xFF6FA0FF).copy(alpha = 0.35f))), sh)

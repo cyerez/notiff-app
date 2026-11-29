@@ -24,6 +24,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Apps
@@ -347,6 +354,7 @@ private fun AppsTab(nav: Navigator) {
         Tool("دخل و خرج", "درآمد و خرج ماه", Icons.Rounded.AccountBalanceWallet, Category.PERSONAL.tint, Screen.Budget),
         Tool("تقویم", "قسط، سفر و یادآور", Icons.Rounded.CalendarMonth, Category.SERVICES.tint, Screen.Calendar()),
         Tool("حساب دنگ", "سفر و دورهمی", Icons.Rounded.Groups, Category.SOCIAL.tint, Screen.Dong),
+        Tool("اشتراک با پارتنر", "حرفه‌ای", Icons.Rounded.Favorite, androidx.compose.ui.graphics.Color(0xFFE57BB8), Screen.Partner),
         Tool("کیف پسورد", "رمزها با اثر انگشت", Icons.Rounded.Key, ValuableColor, Screen.Wallet),
         Tool("متن از عکس", "بدون اینترنت", Icons.Rounded.DocumentScanner, Category.OTP.tint, Screen.Ocr()),
         Tool("آمار", "گزارش هفتگی و نمودارها", Icons.Rounded.BarChart, Category.SERVICES.tint, Screen.Stats),
@@ -386,6 +394,16 @@ private fun AppsTab(nav: Navigator) {
 
 // ---------- bottom bar ----------
 
+private fun outlined(tb: HomeTab): androidx.compose.ui.graphics.vector.ImageVector = when (tb) {
+    HomeTab.MONEY -> androidx.compose.material.icons.Icons.Outlined.Home
+    HomeTab.HOME -> androidx.compose.material.icons.Icons.Outlined.Notifications
+    HomeTab.MESSAGES -> androidx.compose.material.icons.Icons.Outlined.Forum
+    HomeTab.LEDGER -> androidx.compose.material.icons.Icons.Outlined.AccountBalance
+    HomeTab.CALENDAR -> androidx.compose.material.icons.Icons.Outlined.CalendarMonth
+    HomeTab.APPS -> androidx.compose.material.icons.Icons.Outlined.Apps
+    HomeTab.SETTINGS -> androidx.compose.material.icons.Icons.Outlined.Settings
+}
+
 @Composable
 private fun BottomTabs(tabs: List<HomeTab>, current: HomeTab, unread: (HomeTab) -> Int, onPick: (HomeTab) -> Unit, modifier: Modifier) {
     val g = LocalGlass.current
@@ -399,32 +417,29 @@ private fun BottomTabs(tabs: List<HomeTab>, current: HomeTab, unread: (HomeTab) 
             .softShadow(barShape, g.shadow.copy(alpha = 0.35f), 14.dp)
             .background(MaterialTheme.colorScheme.surface, barShape)
             .border(1.dp, g.edge.copy(alpha = if (g.isDark) 0.5f else 0.9f), barShape)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
+        // Minimal: thin outlined icons; the current tab gets a soft pill and its name.
         tabs.forEach { tb ->
             val on = tb == current
             val n = unread(tb)
             Column(
-                Modifier.weight(1f).pressable({ onPick(tb) }),
+                Modifier.weight(1f).pressable({ onPick(tb) }).padding(vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box {
-                    if (on) NeonIcon(tb.icon, g.accent, size = 34.dp)
-                    else Icon(tb.icon, null, tint = g.text.copy(alpha = 0.8f), modifier = Modifier.padding(5.dp).size(24.dp))
-                    if (n > 0 && !on) {
-                        Text(
-                            fa(if (n > 99) 99 else n),
-                            color = g.accent,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.align(Alignment.TopEnd),
-                        )
-                    }
+                Box(
+                    Modifier
+                        .background(if (on) g.accent.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                ) {
+                    Icon(if (on) tb.icon else outlined(tb), null, tint = if (on) g.accent else g.textDim, modifier = Modifier.size(22.dp))
+                    if (n > 0 && !on) Box(Modifier.align(Alignment.TopEnd).size(6.dp).background(g.accent, androidx.compose.foundation.shape.CircleShape))
                 }
                 Text(
                     t(tb.label),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (on) g.accent else g.text,
+                    color = if (on) g.accent else g.textDim,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                 )
             }

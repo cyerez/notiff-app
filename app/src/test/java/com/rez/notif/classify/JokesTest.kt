@@ -4,11 +4,25 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class JokesTest {
-    @Test fun everyDayJokeShowsBeforeRepeating() {
-        val n = Jokes.DAILY.size
-        assertEquals(n, (0L until n).map { Jokes.ofDay(it + 20_000) }.toSet().size)
+    @Test fun plentyOfDifferentJokes() {
+        assertTrue(Jokes.DAILY.size >= 100)
+        assertEquals(Jokes.DAILY.size, Jokes.DAILY.toSet().size)
+    }
+
+    @Test fun randomAndNoRepeatsLately() {
+        val rnd = Random(7)
+        val recent = LinkedHashSet<String>()
+        repeat(40) {
+            val j = Jokes.forHome(5_000_000, 300_000, 3_000_000, 0, null, false, rnd, recent)!!
+            assertTrue(j !in recent)
+            recent += j
+        }
+        // Different users (seeds) see different jokes.
+        val a = (1..5).map { Jokes.fresh(Jokes.DAILY, Random(it)) }.toSet()
+        assertTrue(a.size > 1)
     }
 
     @Test fun seriousOnlyWhenMoneyIsReallyTightOrMourning() {
@@ -18,14 +32,14 @@ class JokesTest {
         assertEquals(Jokes.Mood.JOKE, Jokes.mood(null))
     }
 
-    @Test fun overThePlanTeasesInsteadOfHiding() {
-        val j = Jokes.forHome(totalToman = 5_570_000, perDayToman = 0, leftToman = -2_000_000, bigTodayRial = 0, epochDay = 20_000, occasionQuip = null, mourning = false)
-        assertTrue(j in Jokes.OVER)
+    @Test fun overThePlanTeasesMostly() {
+        val j = Jokes.forHome(5_570_000, 0, -2_000_000, 0, null, false, Random(1))
+        assertTrue(j in Jokes.OVER || j in Jokes.DAILY)
     }
 
     @Test fun occasionFirstNothingWhenTightOrMourning() {
-        assertEquals("یلدا!", Jokes.forHome(5_000_000, 200_000, 3_000_000, 0, 20_000, "یلدا!", false))
-        assertNull(Jokes.forHome(100_000, 200_000, 3_000_000, 0, 20_000, "یلدا!", false))
-        assertNull(Jokes.forHome(5_000_000, 200_000, 3_000_000, 0, 20_000, null, true))
+        assertEquals("یلدا!", Jokes.forHome(5_000_000, 200_000, 3_000_000, 0, "یلدا!", false, Random(1)))
+        assertNull(Jokes.forHome(100_000, 200_000, 3_000_000, 0, "یلدا!", false, Random(1)))
+        assertNull(Jokes.forHome(5_000_000, 200_000, 3_000_000, 0, null, true, Random(1)))
     }
 }
