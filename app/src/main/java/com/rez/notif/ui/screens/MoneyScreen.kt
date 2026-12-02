@@ -1,5 +1,9 @@
 package com.rez.notif.ui.screens
 
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,36 +83,23 @@ fun MoneyScreen(nav: Navigator) {
     var scanNote by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.imePadding()) {
-        GlassTopBar(title = t("حساب و کتاب"), subtitle = t("از روی پیامک‌های بانک، روی همین گوشی"), onBack = nav::back)
+        GlassTopBar(title = t("قسط و قبض"), subtitle = t("پرداخت‌های ماهانه و یادآوری"), onBack = nav::back)
         LazyColumn(contentPadding = PaddingValues(bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            item { MoneySummaryCard(onOpen = null) }
             item {
-                GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), onClick = { nav.go(com.rez.notif.ui.Screen.Budget) }, contentPadding = 12.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        NeonIcon(Icons.Rounded.AccountBalanceWallet, Category.BANK.tint, size = 36.dp)
-                        Spacer(Modifier.size(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(t("دخل و خرج"), style = MaterialTheme.typography.titleSmall, color = g.text)
-                            Text(t("درآمد و خرج‌های ماهت و اینکه چقدر اضافه میاری"), style = MaterialTheme.typography.bodySmall, color = g.textDim)
-                        }
-                    }
-                }
+                val list = mine.orEmpty()
+                val monthTotal = list.sumOf { it.amount }
+                val left = list.filter { it.id !in paidNow }.sumOf { it.amount }
+                com.rez.notif.ui.components.ScreenHero(
+                    androidx.compose.material.icons.Icons.Rounded.ReceiptLong, t("قسط و قبض"), t("هر ماه سر موقع یادت میندازم"), color = androidx.compose.ui.graphics.Color(0xFFF2A93B),
+                    stats = listOf(
+                        com.rez.notif.ui.components.HeroStat(t("تعداد"), fa(list.size)),
+                        com.rez.notif.ui.components.HeroStat(t("هر ماه"), shortToman(monthTotal * 10)),
+                        com.rez.notif.ui.components.HeroStat(t("مونده این ماه"), shortToman(left * 10)),
+                    ),
+                )
             }
             item {
-                GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), onClick = { nav.go(com.rez.notif.ui.Screen.Dong) }, contentPadding = 12.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        NeonIcon(Icons.Rounded.Groups, g.accent, size = 36.dp)
-                        Spacer(Modifier.size(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(t("حساب دنگ"), style = MaterialTheme.typography.titleSmall, color = g.text)
-                            Text(t("خرج سفر و دورهمی با دوستان: کی به کی چقدر بده"), style = MaterialTheme.typography.bodySmall, color = g.textDim)
-                        }
-                    }
-                }
-            }
-
-            item {
-                SectionTitle(t("قسط و قبض‌های من")) {
+                SectionTitle(t("قسط و قبض‌های من"), icon = androidx.compose.material.icons.Icons.Rounded.EventRepeat, color = androidx.compose.ui.graphics.Color(0xFFF2A93B)) {
                     GlassChip(t("+ تازه"), false, { editingBill = com.rez.notif.data.Db.MyBill(title = "", amount = 0, day = 1) })
                 }
             }
@@ -146,7 +137,7 @@ fun MoneyScreen(nav: Navigator) {
                 }
             }
 
-            item { SectionTitle(t("از پیامک‌ها پیدا کردم")) }
+            item { SectionTitle(t("از پیامک‌ها پیدا کردم"), icon = androidx.compose.material.icons.Icons.Rounded.Sms, color = androidx.compose.ui.graphics.Color(0xFF5B8CFF)) }
             val list = bills.orEmpty()
             if (bills != null && list.isEmpty()) {
                 item {
@@ -177,7 +168,7 @@ fun MoneyScreen(nav: Navigator) {
                 }
             }
 
-            item { SectionTitle(t("هشدارها و یادآوری")) }
+            item { SectionTitle(t("هشدارها و یادآوری"), icon = androidx.compose.material.icons.Icons.Rounded.NotificationsActive, color = androidx.compose.ui.graphics.Color(0xFFE0604E)) }
             item {
                 GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     AlertToggle(t("مانده کم"), t("وقتی مانده حساب از این عدد کمتر شد خبرم کن."), s.lowBalanceOn, s.lowBalance,
