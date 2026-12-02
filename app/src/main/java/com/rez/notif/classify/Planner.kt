@@ -33,9 +33,12 @@ object Planner {
     /** A monthly installment: due on Persian day [day]; [remaining] months left (0 = every month); starts in [startYm]. */
     data class Installment(val id: Long, val title: String, val toman: Long, val day: Int, val remaining: Int, val startYm: Int = 0)
 
+/** An open to-do with a date (epoch day). */
+    data class TodoDue(val id: Long, val title: String, val toman: Long, val day: Long)
+
     data class ChequeDue(val id: Long, val person: String, val toman: Long, val day: Long, val incoming: Boolean)
 
-    enum class MarkKind { EVENT, EXPENSE, TRIP, INSTALLMENT, CHEQUE_IN, CHEQUE_OUT }
+    enum class MarkKind { EVENT, EXPENSE, TRIP, INSTALLMENT, CHEQUE_IN, CHEQUE_OUT, TODO }
 
     /** Something to show on [day]. [refId]: the event, installment or cheque id. [first]/[last]: ends of a trip span. */
     data class Mark(
@@ -59,8 +62,10 @@ object Planner {
         events: List<PlanEvent>,
         installments: List<Installment>,
         cheques: List<ChequeDue>,
+        todos: List<TodoDue> = emptyList(),
     ): List<Mark> {
         val out = ArrayList<Mark>()
+        for (t in todos) if (t.day in fromDay..toDay) out += Mark(t.day, t.title, t.toman, MarkKind.TODO, t.id)
         for (e in events) {
             if (e.end < fromDay || e.start > toDay) continue
             val kind = when (e.kind) { Kind.EVENT -> MarkKind.EVENT; Kind.EXPENSE -> MarkKind.EXPENSE; Kind.TRIP -> MarkKind.TRIP }
@@ -89,6 +94,6 @@ object Planner {
     }
 
     /** The next things to do, for the home screen and the widget: one line per event (not per trip day). */
-    fun upcoming(today: Long, days: Int, todayYm: Int, events: List<PlanEvent>, installments: List<Installment>, cheques: List<ChequeDue>): List<Mark> =
-        marks(today, today + days - 1, todayYm, events, installments, cheques).filter { it.first || it.day == today }
+    fun upcoming(today: Long, days: Int, todayYm: Int, events: List<PlanEvent>, installments: List<Installment>, cheques: List<ChequeDue>, todos: List<TodoDue> = emptyList()): List<Mark> =
+        marks(today, today + days - 1, todayYm, events, installments, cheques, todos).filter { it.first || it.day == today }
 }

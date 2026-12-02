@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -135,6 +136,7 @@ fun MoneyHomeScreen(nav: Navigator) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val view by rememberLoaded(repo) { repo.home() }
+    val todos by rememberLoaded(repo) { repo.todayTodos() }.let { s -> androidx.compose.runtime.derivedStateOf { s.value.orEmpty() } }
     val settings by repo.prefs.state.collectAsState()
     val calm = calmMotion()
     // Items fade in only when the screen opens, not every time they scroll back into view.
@@ -259,6 +261,26 @@ fun MoneyHomeScreen(nav: Navigator) {
             }
             if (v.unsorted.size > 3) item(key = "more") {
                 Box(Modifier.animateItem().padding(horizontal = 16.dp)) { GlassChip(t("بقیه در تراکنش‌ها"), false, { nav.go(Screen.Ledger) }) }
+            }
+        }
+
+        // Today's to-dos
+        if (todos.isNotEmpty()) {
+            item(key = "todot") { Box(Modifier.animateItem()) { SectionTitle(t("کارهای امروز") + "  ·  " + fa(todos.size)) } }
+            item(key = "todos") {
+                GlassCard(Modifier.animateItem().fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp, onClick = { nav.go(Screen.Calendar()) }) {
+                    todos.take(5).forEach { td ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(22.dp).clip(CircleShape).border(2.dp, g.accent, CircleShape)
+                                    .clickable { scope.launch { repo.setTodoDone(td, true) } },
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(td.title, style = MaterialTheme.typography.bodyMedium, color = g.text, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(todoWhen(td.due), style = MaterialTheme.typography.labelSmall, color = if (td.due < System.currentTimeMillis() - 86_400_000L) g.moneyOut else g.textDim)
+                        }
+                    }
+                }
             }
         }
 

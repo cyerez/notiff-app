@@ -79,6 +79,7 @@ class CalendarWidget : AppWidgetProvider() {
             Planner.MarkKind.INSTALLMENT -> 0xFFF2A93B.toInt()
             Planner.MarkKind.CHEQUE_IN -> 0xFF6BD48F.toInt()
             Planner.MarkKind.CHEQUE_OUT -> 0xFFE57BB8.toInt()
+            Planner.MarkKind.TODO -> 0xFF6FE0D0.toInt()
         }
 
         private fun kindLabel(k: Planner.MarkKind): String = when (k) {
@@ -88,6 +89,7 @@ class CalendarWidget : AppWidgetProvider() {
             Planner.MarkKind.INSTALLMENT -> t("قسط")
             Planner.MarkKind.CHEQUE_IN -> t("چک دریافتی")
             Planner.MarkKind.CHEQUE_OUT -> t("چک پرداختی")
+            Planner.MarkKind.TODO -> t("کار")
         }
 
         private fun shortAmount(toman: Long): String = when {
