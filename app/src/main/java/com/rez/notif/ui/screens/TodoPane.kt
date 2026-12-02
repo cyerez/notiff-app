@@ -1,5 +1,9 @@
 package com.rez.notif.ui.screens
 
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -115,7 +119,19 @@ fun TodoPane(startDay: Long) {
     val done = items.filter { it.done }
     val color = Color(current.color)
 
+    val today = LocalDate.now().toEpochDay()
+    val dueToday = open.count { it.due > 0 && dayOf(it.due) <= today }
     LazyColumn(contentPadding = PaddingValues(bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            com.rez.notif.ui.components.ScreenHero(
+                androidx.compose.material.icons.Icons.Rounded.Checklist, current.name, t("لیست کارها، با تیم و دوستات"), color = color,
+                stats = listOf(
+                    com.rez.notif.ui.components.HeroStat(t("مونده"), fa(open.size.toString())),
+                    com.rez.notif.ui.components.HeroStat(t("امروز"), fa(dueToday.toString()), if (dueToday > 0) Color(0xFFFFE08A) else null),
+                    com.rez.notif.ui.components.HeroStat(t("انجام شده"), fa(done.size.toString())),
+                ),
+            )
+        }
         // Lists
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -142,9 +158,9 @@ fun TodoPane(startDay: Long) {
         // Add + share
         item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlassButton(t("+ کار تازه"), onClick = { editing = Todos.Todo(uid = Todos.newUid(), listUid = current.uid, title = "") })
-                GlassButton(t("اشتراک"), primary = false, onClick = { ask = "share" to null })
-                GlassButton(t("دریافت"), primary = false, onClick = {
+                GlassButton(t("+ کار تازه"), modifier = Modifier.weight(1f), onClick = { editing = Todos.Todo(uid = Todos.newUid(), listUid = current.uid, title = "") })
+                com.rez.notif.ui.components.IconBubble(androidx.compose.material.icons.Icons.Rounded.Share, { ask = "share" to null })
+                com.rez.notif.ui.components.IconBubble(androidx.compose.material.icons.Icons.Rounded.Download, {
                     openFile.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
                 })
             }
@@ -153,6 +169,7 @@ fun TodoPane(startDay: Long) {
         if (open.isEmpty()) item {
             EmptyCow(t("کاری نمونده! گاوه داره استراحت می‌کنه."), calmMotion(), Modifier.padding(16.dp), size = 60.dp)
         }
+        if (open.isNotEmpty()) item { com.rez.notif.ui.components.SectionTitle(t("کارهای مونده"), icon = androidx.compose.material.icons.Icons.Rounded.RadioButtonUnchecked, color = color) }
         items(open, key = { it.uid }) { td ->
             TodoRow(td, color, Modifier.animateItem(), onTick = {
                 if (td.toman > 0) ledgerAsk = td else scope.launch { repo.setTodoDone(td, true) }
@@ -236,6 +253,8 @@ private fun TodoRow(td: Todos.Todo, color: Color, modifier: Modifier, onTick: ()
     val overdue = !td.done && td.due > 0 && dayOf(td.due) < LocalDate.now().toEpochDay()
     GlassCard(modifier.fillMaxWidth().padding(horizontal = 16.dp).animateContentSize(), contentPadding = 12.dp, onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(4.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(if (overdue) g.moneyOut else color.copy(alpha = if (td.done) 0.3f else 1f)))
+            Spacer(Modifier.width(10.dp))
             Box(
                 Modifier.size(28.dp).clip(CircleShape)
                     .background(if (td.done) color else Color.Transparent)

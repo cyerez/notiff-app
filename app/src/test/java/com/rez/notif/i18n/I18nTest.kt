@@ -30,6 +30,11 @@ class I18nTest {
         assertTrue("No English for: $missing", missing.isEmpty())
     }
 
+    @Test fun helpGuidesHaveEnglish() {
+        val missing = (com.rez.notif.ui.components.Help.allLines() + com.rez.notif.ui.components.Help.titleKeys()).filter { it !in En.map }
+        assertTrue("No English for: " + missing, missing.isEmpty())
+    }
+
     @Test fun switchesLanguage() {
         I18n.lang = Lang.EN
         assertEquals("Settings", t("تنظیمات"))

@@ -76,6 +76,8 @@ fun HomeTopRow() {
         Spacer(Modifier.width(10.dp))
         Text(t("شاخ گاو"), color = g.text, fontFamily = Lalezar, fontSize = 22.sp)
         Spacer(Modifier.weight(1f))
+        com.rez.notif.ui.components.HelpButton(t("شاخ گاو"))
+        Spacer(Modifier.width(8.dp))
         // Top-left (opposite the cow): support the app.
         DonateCoin()
     }

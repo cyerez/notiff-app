@@ -1,5 +1,6 @@
 package com.rez.notif.ui.screens
 
+import androidx.compose.material.icons.rounded.Key
 import com.rez.notif.i18n.t
 import android.app.Activity
 import androidx.compose.foundation.background
@@ -329,6 +330,35 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
                     syncMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = g.accent, modifier = Modifier.padding(top = 8.dp)) }
                 }
     }
+    val license: @Composable () -> Unit = {
+        var key by remember { mutableStateOf("") }
+        var licMsg by remember { mutableStateOf<String?>(null) }
+        GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+            if (com.rez.notif.data.ProStore.isPro) {
+                Text(t("شاخ گاو حرفه‌ای فعاله ✓"), style = MaterialTheme.typography.titleSmall, color = g.moneyIn)
+                val id = com.rez.notif.classify.Pro.licenseId(com.rez.notif.data.ProStore.license)
+                Text(
+                    if (id != null) t("لایسنس: ") + id else t("با ایمیل گوگل: ") + com.rez.notif.data.ProStore.email,
+                    style = MaterialTheme.typography.bodySmall, color = g.textDim,
+                )
+            } else {
+                Text(t("اگه لایسنس داری اینجا بچسبونش تا بخش حرفه‌ای باز بشه."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    key, { key = it; licMsg = null }, label = { Text(t("لایسنس (با SGPRO- شروع میشه)")) }, minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassButton(t("فعال کردن"), onClick = {
+                        licMsg = if (com.rez.notif.data.ProStore.enterLicense(context, key)) t("فعال شد! ممنون از حمایتت 🎉") else t("این لایسنس درست نیست.")
+                    })
+                    GlassButton(t("گرفتن لایسنس"), primary = false, onClick = { nav.go(Screen.Pro) })
+                }
+                licMsg?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (com.rez.notif.data.ProStore.isPro) g.moneyIn else g.moneyOut, modifier = Modifier.padding(top = 8.dp)) }
+            }
+        }
+    }
     val about: @Composable () -> Unit = {
         GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
             Text(t("شاخ گاو · نسخه ") + fa(version), style = MaterialTheme.typography.titleSmall, color = g.text)
@@ -348,6 +378,7 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
         SettingsGroup("lock", t("قفل و امنیت"), if (s.appLock) t("قفل اثر انگشت روشنه") else t("قفل خاموشه"), Icons.Rounded.Fingerprint, Color(0xFFF2A93B), security),
         SettingsGroup("backup", t("پشتیبان و انتقال"), t("پشتیبان رمزدار، گوشی دیگه، کیف پسورد"), Icons.Rounded.Backup, Color(0xFF8E6CEF), backup),
         SettingsGroup("data", t("داده‌ها"), t("همگام‌سازی، اسکن دوباره، پاک کردن"), Icons.Rounded.Storage, Color(0xFF26A6B5), data),
+        SettingsGroup("license", t("لایسنس حرفه‌ای"), if (com.rez.notif.data.ProStore.isPro) t("فعاله ✓") else t("وارد کردن لایسنس"), Icons.Rounded.Key, Color(0xFFF2A93B), license),
         SettingsGroup("about", t("درباره‌ی شاخ گاو"), t("نسخه ") + fa(version), Icons.Rounded.Info, Color(0xFF9AA0A6), about),
     )
 

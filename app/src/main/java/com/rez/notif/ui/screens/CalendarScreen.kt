@@ -122,7 +122,7 @@ fun CalendarScreen(nav: Navigator, embedded: Boolean = false, startAdding: Boole
     }
 
     Column(Modifier.imePadding()) {
-        GlassTopBar(title = if (todoPane) t("کارها") else t("تقویم"), subtitle = if (todoPane) t("لیست کارها، با تیم و دوستات") else t("قسط، چک، سفر و یادآور"), onBack = if (embedded) null else nav::back) {
+        GlassTopBar(title = if (todoPane) t("کارها") else t("تقویم"), subtitle = if (todoPane) null else t("قسط، چک، سفر و یادآور"), onBack = if (embedded) null else nav::back) {
             if (!todoPane) IconBubble(Icons.Rounded.Add, { adding = true })
         }
         // Calendar or the to-do list, one switch on top.

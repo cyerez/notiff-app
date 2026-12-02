@@ -356,6 +356,8 @@ fun GlassTopBar(
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = g.textDim)
         }
         actions()
+        // The page guide ("!"), when this page has one.
+        if (Help.forTitle(title) != null) { Box(Modifier.size(6.dp)); HelpButton(title) }
     }
 }
 
