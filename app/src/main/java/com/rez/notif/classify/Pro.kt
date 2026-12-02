@@ -17,6 +17,28 @@ object Pro {
 
     fun message(email: String): String = "shakhegav-pro:v1:" + email.trim().lowercase()
 
+    /**
+     * A license key, not tied to an email: "SGPRO-<id>-<signature>". The id (letters and digits) names who it was
+     * given to (e.g. "REZA01"); the signature is made with the same private key (tools/pro-code.js --license).
+     */
+    fun verifyLicense(key: String): Boolean {
+        val k = key.filter { !it.isWhitespace() }
+        val m = LICENSE.matchEntire(k) ?: return false
+        return check("shakhegav-pro:license:v1:" + m.groupValues[1].uppercase(), m.groupValues[2])
+    }
+
+    /** The id part of a valid license, for showing it. */
+    fun licenseId(key: String): String? = LICENSE.matchEntire(key.filter { !it.isWhitespace() })?.groupValues?.get(1)?.uppercase()
+
+    private val LICENSE = Regex("(?i)SGPRO-([A-Z0-9]{2,20})-([A-Za-z0-9_-]{80,90})")
+
+    private fun check(msg: String, code: String): Boolean = runCatching {
+        val raw = Base64.getUrlDecoder().decode(code.trimEnd('='))
+        if (raw.size != 64) return false
+        val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(PUBLIC_KEY)))
+        Signature.getInstance("SHA256withECDSA").run { initVerify(key); update(msg.toByteArray(Charsets.UTF_8)); verify(der(raw)) }
+    }.getOrDefault(false)
+
     /** True when [code] (base64url of the 64-byte r||s signature; spaces and line breaks are ignored) fits [email]. */
     fun verify(email: String, code: String): Boolean = runCatching {
         if (email.isBlank()) return false

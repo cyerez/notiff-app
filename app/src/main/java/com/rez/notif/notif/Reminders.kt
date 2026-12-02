@@ -65,6 +65,7 @@ object Reminders {
         for ((id, at, repeats) in db.reminders()) {
             if (at > now + 30_000) break
             // Below CHEQUE_BASE: cheques. Other negative ids are the user's own bills (Db.bills), not items.
+            if (id <= -TODO_BASE) { fireTodo(context, -id - TODO_BASE); continue }
             if (id <= -EVENT_BASE) { fireEvent(context, -id - EVENT_BASE); continue }
             if (id <= -CHEQUE_BASE) { fireCheque(context, -id - CHEQUE_BASE, at); continue }
             if (id < 0) { fireBill(context, -id, at); continue }
@@ -170,6 +171,38 @@ object Reminders {
             db.putReminder(-(CHEQUE_BASE + chequeId), minOf(at + 86_400_000L, q.due), 0)
             arm(context)
         }
+    }
+
+    /** Reminder ids for to-dos: -(TODO_BASE + todo id), below the event ids. */
+    private const val TODO_BASE = 3_000_000_000L
+
+    fun scheduleTodo(context: Context, t: com.rez.notif.classify.Todos.Todo) {
+        val id = -(TODO_BASE + t.id)
+        if (t.done || t.deleted || t.remindAt <= 0 || t.remindAt < System.currentTimeMillis() - 60_000L) db(context).removeReminder(id)
+        else db(context).putReminder(id, t.remindAt, 0)
+        arm(context)
+    }
+
+    fun cancelTodo(context: Context, todoId: Long) {
+        db(context).removeReminder(-(TODO_BASE + todoId))
+        context.getSystemService(NotificationManager::class.java)?.cancel(80_000 + (todoId % 10_000).toInt())
+        arm(context)
+    }
+
+    private fun fireTodo(context: Context, todoId: Long) {
+        val db = db(context)
+        db.removeReminder(-(TODO_BASE + todoId))
+        val td = db.todo(todoId) ?: return
+        if (td.done || td.deleted) return
+        post(
+            context, 80_000 + (todoId % 10_000).toInt(), t("کار: ") + td.title,
+            listOf(
+                if (td.due > 0) com.rez.notif.ui.components.fullTime(td.due) else "",
+                if (td.toman > 0) com.rez.notif.ui.components.toman(td.toman * 10) else "",
+                td.assignee,
+            ).filter { it.isNotEmpty() }.joinToString("  ·  ").ifEmpty { t("یادت نره!") },
+            null,
+        )
     }
 
     /** Reminder ids for calendar events: -(EVENT_BASE + event id), below the cheque ids. */

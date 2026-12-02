@@ -1,5 +1,9 @@
 package com.rez.notif.ui.screens
 
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,8 +77,9 @@ fun BudgetScreen(nav: Navigator) {
     var editing by remember { mutableStateOf<BudgetLine?>(null) }
 
     Column(Modifier.imePadding()) {
-        GlassTopBar(title = t("دخل و خرج"), subtitle = t("ورودی و خروجی هر ماه"), onBack = nav::back)
+        GlassTopBar(title = t("دخل و خرج"), onBack = nav::back)
         LazyColumn(contentPadding = PaddingValues(bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { com.rez.notif.ui.components.ScreenHero(androidx.compose.material.icons.Icons.Rounded.AccountBalanceWallet, t("دخل و خرج"), t("درآمد و خرج هر ماه و چقدر اضافه میاری"), color = androidx.compose.ui.graphics.Color(0xFF3FB27F)) }
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     GlassChip("‹", false, { month = Budget.prev(month) })
@@ -121,7 +126,7 @@ fun BudgetScreen(nav: Navigator) {
             }
 
             item {
-                SectionTitle(t("ورودی‌ها") + "  ·  " + tm(m.income)) {
+                SectionTitle(t("ورودی‌ها") + "  ·  " + tm(m.income), icon = androidx.compose.material.icons.Icons.Rounded.SouthWest, color = androidx.compose.ui.graphics.Color(0xFF3FB27F)) {
                     GlassChip(t("+ ورودی"), false, { editing = BudgetLine(title = "", amount = 0, income = true, monthly = true, month = month) })
                 }
             }
@@ -129,7 +134,7 @@ fun BudgetScreen(nav: Navigator) {
             m.incomeLines.forEach { l -> item(key = "in" + l.id) { LineRow(l, InColor) { editing = l } } }
 
             item {
-                SectionTitle(t("خروجی‌ها") + "  ·  " + tm(m.totalOut)) {
+                SectionTitle(t("خروجی‌ها") + "  ·  " + tm(m.totalOut), icon = androidx.compose.material.icons.Icons.Rounded.NorthEast, color = androidx.compose.ui.graphics.Color(0xFFE0604E)) {
                     GlassChip(t("+ خرج"), false, { editing = BudgetLine(title = "", amount = 0, income = false, monthly = true, month = month) })
                 }
             }

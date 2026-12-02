@@ -952,6 +952,14 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         return Triple(db.events(), inst, cheques)
     }
 
+    /** Open to-dos with a date, as calendar marks. */
+    private fun todoDues(): List<Planner.TodoDue> {
+        val zone = java.time.ZoneId.systemDefault()
+        return db.todos().filter { !it.done && !it.deleted && it.due > 0 }.map {
+            Planner.TodoDue(it.id, it.title, it.toman, java.time.Instant.ofEpochMilli(it.due).atZone(zone).toLocalDate().toEpochDay())
+        }
+    }
+
     private fun todayEpoch() = java.time.LocalDate.now().toEpochDay()
 
     suspend fun calendar(y: Int, m: Int): CalendarMonth = withContext(Dispatchers.IO) {
@@ -959,21 +967,21 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         val days = Jalali.daysInMonth(y, m)
         val today = todayEpoch()
         val (e, i, c) = planInputs()
-        CalendarMonth(y, m, first, days, today, Planner.marks(first, first + days - 1, Jalali.ofEpochDay(today).ym, e, i, c))
+        CalendarMonth(y, m, first, days, today, Planner.marks(first, first + days - 1, Jalali.ofEpochDay(today).ym, e, i, c, todoDues()))
     }
 
     /** The next [days] days of the calendar (home screen, widget). */
     fun upcomingPlanNow(days: Int): List<Planner.Mark> {
         val today = todayEpoch()
         val (e, i, c) = planInputs()
-        return Planner.upcoming(today, days, Jalali.ofEpochDay(today).ym, e, i, c)
+        return Planner.upcoming(today, days, Jalali.ofEpochDay(today).ym, e, i, c, todoDues())
     }
 
     /** Every mark of the next [days] days (trip days included), for the widget day circles. */
     fun marksNow(days: Int): List<Planner.Mark> {
         val today = todayEpoch()
         val (e, i, c) = planInputs()
-        return Planner.marks(today, today + days - 1, Jalali.ofEpochDay(today).ym, e, i, c)
+        return Planner.marks(today, today + days - 1, Jalali.ofEpochDay(today).ym, e, i, c, todoDues())
     }
 
     suspend fun upcomingPlan(days: Int): List<Planner.Mark> = withContext(Dispatchers.IO) { upcomingPlanNow(days) }
@@ -999,6 +1007,76 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         db.deleteEvent(id)
         com.rez.notif.notif.Reminders.cancelEvent(context, id)
         changed()
+    }
+
+    // ---------- to-dos ----------
+
+    data class TodoView(val lists: List<com.rez.notif.classify.Todos.TodoList>, val todos: List<com.rez.notif.classify.Todos.Todo>)
+
+    /** Lists and live (not deleted) tasks. The first time, a "کارهای من" list is made. */
+    suspend fun todoView(): TodoView = withContext(Dispatchers.IO) {
+        if (db.todoLists().isEmpty()) db.saveTodoList(com.rez.notif.classify.Todos.TodoList(uid = com.rez.notif.classify.Todos.newUid(), name = "کارهای من", updated = System.currentTimeMillis()))
+        TodoView(db.todoLists(), db.todos().filter { !it.deleted })
+    }
+
+    suspend fun saveTodoList(l: com.rez.notif.classify.Todos.TodoList) = withContext(Dispatchers.IO) {
+        db.saveTodoList(l.copy(updated = System.currentTimeMillis())); changed()
+    }
+
+    suspend fun deleteTodoList(uid: String) = withContext(Dispatchers.IO) {
+        db.todos().filter { it.listUid == uid }.forEach { com.rez.notif.notif.Reminders.cancelTodo(context, it.id) }
+        db.deleteTodoList(uid); changed()
+    }
+
+    suspend fun saveTodo(t: com.rez.notif.classify.Todos.Todo): Long = withContext(Dispatchers.IO) {
+        val id = db.saveTodo(t.copy(updated = System.currentTimeMillis()))
+        com.rez.notif.notif.Reminders.scheduleTodo(context, t.copy(id = id))
+        changed(); id
+    }
+
+    /** Ticks a task. [toLedger]: its amount goes to the ledger as a hand-entered spending (category "کارها"). */
+    suspend fun setTodoDone(t: com.rez.notif.classify.Todos.Todo, done: Boolean, toLedger: Boolean = false) = withContext(Dispatchers.IO) {
+        db.saveTodo(t.copy(done = done, updated = System.currentTimeMillis()))
+        if (done) com.rez.notif.notif.Reminders.cancelTodo(context, t.id) else com.rez.notif.notif.Reminders.scheduleTodo(context, t)
+        if (done && toLedger && t.toman > 0) {
+            db.saveManualTx(Db.ManualTx(0, System.currentTimeMillis(), "دستی", t.toman * 10, 0, "کارها", t.title))
+        }
+        changed()
+    }
+
+    /** Soft delete (kept as a tombstone for sharing). */
+    suspend fun deleteTodo(t: com.rez.notif.classify.Todos.Todo) = withContext(Dispatchers.IO) {
+        db.saveTodo(t.copy(deleted = true, updated = System.currentTimeMillis()))
+        com.rez.notif.notif.Reminders.cancelTodo(context, t.id)
+        changed()
+    }
+
+    /** One list (with its tasks, deleted ones too) locked with [password], for a team or friends. */
+    suspend fun todoFile(listUid: String, from: String, password: CharArray): ByteArray = withContext(Dispatchers.IO) {
+        val lists = db.todoLists().filter { it.uid == listUid }
+        val text = com.rez.notif.classify.Todos.encode(lists, db.todos().filter { it.listUid == listUid }, from)
+        com.rez.notif.backup.BackupCrypto.encrypt(text.toByteArray(Charsets.UTF_8), password)
+    }
+
+    /** Opens a shared list file and merges it in. Returns (list name, added, changed); null when it is not a to-do file. */
+    suspend fun mergeTodoFile(uri: Uri, password: CharArray): Triple<String, Int, Int>? = withContext(Dispatchers.IO) {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("cannot read file")
+        val shared = com.rez.notif.classify.Todos.decode(String(com.rez.notif.backup.BackupCrypto.decrypt(bytes, password), Charsets.UTF_8))
+            ?: return@withContext null
+        val m = com.rez.notif.classify.Todos.merge(db.todoLists(), db.todos(), shared.lists, shared.todos)
+        m.lists.forEach { db.saveTodoList(it) }
+        m.todos.forEach { t ->
+            val id = db.saveTodo(t)
+            com.rez.notif.notif.Reminders.scheduleTodo(context, t.copy(id = id))
+        }
+        changed()
+        Triple(shared.lists.firstOrNull()?.name.orEmpty(), m.added, m.changed)
+    }
+
+    /** Open tasks due today or earlier, for the home screen. */
+    suspend fun todayTodos(): List<com.rez.notif.classify.Todos.Todo> = withContext(Dispatchers.IO) {
+        val zone = java.time.ZoneId.systemDefault()
+        com.rez.notif.classify.Todos.openUntil(db.todos(), { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() }, todayEpoch())
     }
 
     // ---------- partner (Pro) ----------

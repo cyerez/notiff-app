@@ -1,5 +1,10 @@
 package com.rez.notif.ui.screens
 
+import androidx.compose.material.icons.rounded.Handshake
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,35 +88,24 @@ fun CommitmentsScreen(nav: Navigator) {
     var deposit by remember { mutableStateOf<Goal?>(null) }
 
     Column(Modifier.imePadding()) {
-        GlassTopBar(title = t("طلب، بدهی، چک و قلک"), subtitle = t("تعهدهای مالی و پس‌انداز"), onBack = nav::back)
+        GlassTopBar(title = t("طلب، بدهی، چک و قلک"), onBack = nav::back)
         LazyColumn(contentPadding = PaddingValues(bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val v = view ?: return@LazyColumn
             val tot = v.totals
             item {
-                GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), contentPadding = 14.dp) {
-                    Row {
-                        Column(Modifier.weight(1f)) {
-                            Text(t("طلب دارم"), style = MaterialTheme.typography.labelSmall, color = g.textDim)
-                            Text(tmn(tot.owedToMe), color = InColor, style = MaterialTheme.typography.titleSmall)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(t("بدهکارم"), style = MaterialTheme.typography.labelSmall, color = g.textDim)
-                            Text(tmn(tot.iOwe), color = OutColor, style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
-                    if (tot.chequesOut > 0 || tot.chequesIn > 0) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            t("چک‌های پاس‌نشده: ") + t("پرداختی ") + tmn(tot.chequesOut) + t("، دریافتی ") + tmn(tot.chequesIn),
-                            style = MaterialTheme.typography.bodySmall, color = g.textDim,
-                        )
-                    }
-                }
+                com.rez.notif.ui.components.ScreenHero(
+                    androidx.compose.material.icons.Icons.Rounded.Handshake, t("طلب، بدهی، چک و قلک"), t("تعهدهای مالی و پس‌انداز"), color = androidx.compose.ui.graphics.Color(0xFF8E6CEF),
+                    stats = listOf(
+                        com.rez.notif.ui.components.HeroStat(t("طلب دارم"), shortToman(tot.owedToMe * 10), androidx.compose.ui.graphics.Color(0xFFB9F5C9)),
+                        com.rez.notif.ui.components.HeroStat(t("بدهکارم"), shortToman(tot.iOwe * 10), androidx.compose.ui.graphics.Color(0xFFFFC9C2)),
+                        com.rez.notif.ui.components.HeroStat(t("چک‌ها"), shortToman((tot.chequesOut + tot.chequesIn) * 10)),
+                    ),
+                )
             }
 
             // ---------- savings goals ----------
             item {
-                SectionTitle(t("قلک‌ها")) {
+                SectionTitle(t("قلک‌ها"), icon = androidx.compose.material.icons.Icons.Rounded.Savings, color = androidx.compose.ui.graphics.Color(0xFF7FAE5A)) {
                     GlassChip(t("+ قلک"), false, { goal = Goal(title = "", target = 0) })
                 }
             }
@@ -158,7 +152,7 @@ fun CommitmentsScreen(nav: Navigator) {
 
             // ---------- debts ----------
             item {
-                SectionTitle(t("طلب و بدهی")) {
+                SectionTitle(t("طلب و بدهی"), icon = androidx.compose.material.icons.Icons.Rounded.SwapHoriz, color = androidx.compose.ui.graphics.Color(0xFF8E6CEF)) {
                     GlassChip(t("+ ثبت"), false, { debt = Debt(person = "", toman = 0, iOwe = true) })
                 }
             }
@@ -194,7 +188,7 @@ fun CommitmentsScreen(nav: Navigator) {
 
             // ---------- cheques ----------
             item {
-                SectionTitle(t("چک‌ها")) {
+                SectionTitle(t("چک‌ها"), icon = androidx.compose.material.icons.Icons.Rounded.Description, color = androidx.compose.ui.graphics.Color(0xFF26A6B5)) {
                     GlassChip(t("+ چک"), false, { cheque = Cheque(person = "", toman = 0, due = System.currentTimeMillis() + 7 * 86_400_000L, incoming = false) })
                 }
             }
@@ -217,27 +211,6 @@ fun CommitmentsScreen(nav: Navigator) {
                 }
             }
 
-            // ---------- installments ----------
-            item {
-                SectionTitle(t("قسط‌ها")) { GlassChip(t("مدیریت"), false, { nav.go(Screen.Money) }) }
-            }
-            if (v.bills.isEmpty()) item { Hint2(t("قسط وام و قبض‌های ماهانه رو از «قسط و قبض» اضافه کن.")) }
-            v.bills.forEach { b ->
-                item(key = "bill" + b.id) {
-                    GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), onClick = { nav.go(Screen.Money) }, contentPadding = 10.dp) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(b.title, style = MaterialTheme.typography.titleSmall, color = g.text)
-                                Text(
-                                    t("روز ") + fa(b.day) + t(" هر ماه") + (if (b.remaining > 0) t("  ·  ") + fa(b.remaining) + t(" قسط مونده") else ""),
-                                    style = MaterialTheme.typography.bodySmall, color = g.textDim,
-                                )
-                            }
-                            if (b.amount > 0) Text(tmn(b.amount), style = MaterialTheme.typography.labelMedium, color = OutColor)
-                        }
-                    }
-                }
-            }
         }
     }
 

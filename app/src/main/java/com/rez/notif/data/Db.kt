@@ -23,7 +23,7 @@ class Db private constructor(
     val encrypted: Boolean get() = key.isNotEmpty()
 
     companion object {
-        const val VERSION = 10
+        const val VERSION = 11
         private const val PLAIN = "notif.db"
         private const val SECURE = "notif-secure.db"
 
@@ -135,6 +135,7 @@ class Db private constructor(
         createV8(db)
         createV9(db)
         createV10(db)
+        createV11(db)
         db.execSQL("CREATE INDEX idx_items_cat_time ON items(category, timestamp DESC)")
         db.execSQL("CREATE INDEX idx_items_time ON items(timestamp DESC)")
         db.execSQL("CREATE INDEX idx_items_sender ON items(sender)")
@@ -203,6 +204,12 @@ class Db private constructor(
         runCatching { db.execSQL("ALTER TABLE bills ADD COLUMN start INTEGER NOT NULL DEFAULT 0") }
     }
 
+    /** v11: the to-do list (lists and tasks, shared between phones by uid). */
+    private fun createV11(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS todo_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL UNIQUE, name TEXT NOT NULL, color INTEGER NOT NULL, updated INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS todos (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL UNIQUE, list_uid TEXT NOT NULL, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0, remind_at INTEGER NOT NULL DEFAULT 0, toman INTEGER NOT NULL DEFAULT 0, assignee TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)")
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Never drop user data here; only add.
         if (oldVersion < 2) {
@@ -218,6 +225,7 @@ class Db private constructor(
         if (oldVersion < 8) createV8(db)
         if (oldVersion < 9) createV9(db)
         if (oldVersion < 10) createV10(db)
+        if (oldVersion < 11) createV11(db)
     }
 
     // ---------- password wallet ----------
@@ -340,6 +348,49 @@ class Db private constructor(
             put("remind_at", e.remindAt); put("note", e.note); put("trip_id", e.tripId); put("created", System.currentTimeMillis())
         }
         return if (e.id > 0) { writableDatabase.update("events", v, "id = ?", arrayOf(e.id.toString())); e.id } else writableDatabase.insert("events", null, v)
+    }
+
+    // ---------- to-dos ----------
+
+    fun todoLists(): List<com.rez.notif.classify.Todos.TodoList> =
+        readableDatabase.rawQuery("SELECT id, uid, name, color, updated FROM todo_lists ORDER BY id", null).use { c ->
+            val l = ArrayList<com.rez.notif.classify.Todos.TodoList>()
+            while (c.moveToNext()) l += com.rez.notif.classify.Todos.TodoList(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getLong(4))
+            l
+        }
+
+    fun saveTodoList(t: com.rez.notif.classify.Todos.TodoList): Long {
+        val v = ContentValues().apply { put("uid", t.uid); put("name", t.name); put("color", t.color); put("updated", t.updated) }
+        return if (t.id > 0) { writableDatabase.update("todo_lists", v, "id = ?", arrayOf(t.id.toString())); t.id }
+        else writableDatabase.insertWithOnConflict("todo_lists", null, v, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun deleteTodoList(uid: String) {
+        writableDatabase.delete("todo_lists", "uid = ?", arrayOf(uid))
+        writableDatabase.delete("todos", "list_uid = ?", arrayOf(uid))
+    }
+
+    /** All tasks, deleted ones too (they are kept so a shared copy does not bring them back). */
+    fun todos(): List<com.rez.notif.classify.Todos.Todo> =
+        readableDatabase.rawQuery("SELECT id, uid, list_uid, title, done, due, remind_at, toman, assignee, note, updated, deleted FROM todos ORDER BY done, due = 0, due, id", null).use { c ->
+            val l = ArrayList<com.rez.notif.classify.Todos.Todo>()
+            while (c.moveToNext()) l += com.rez.notif.classify.Todos.Todo(
+                c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getInt(4) == 1, c.getLong(5), c.getLong(6),
+                c.getLong(7), c.getString(8), c.getString(9), c.getLong(10), c.getInt(11) == 1,
+            )
+            l
+        }
+
+    fun todo(id: Long) = todos().firstOrNull { it.id == id }
+
+    fun saveTodo(t: com.rez.notif.classify.Todos.Todo): Long {
+        val v = ContentValues().apply {
+            put("uid", t.uid); put("list_uid", t.listUid); put("title", t.title); put("done", if (t.done) 1 else 0); put("due", t.due)
+            put("remind_at", t.remindAt); put("toman", t.toman); put("assignee", t.assignee); put("note", t.note); put("updated", t.updated)
+            put("deleted", if (t.deleted) 1 else 0)
+        }
+        return if (t.id > 0) { writableDatabase.update("todos", v, "id = ?", arrayOf(t.id.toString())); t.id }
+        else writableDatabase.insertWithOnConflict("todos", null, v, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     fun deleteEvent(id: Long) {

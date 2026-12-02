@@ -14,11 +14,25 @@ object ProStore {
         private set
     var email: String by mutableStateOf("")
         private set
+    /** A license key entered in Settings (works without an email). */
+    var license: String by mutableStateOf("")
+        private set
+
+    /** Saves a license key when it is valid. Returns true on success. */
+    fun enterLicense(context: Context, key: String): Boolean {
+        if (!Pro.verifyLicense(key)) return false
+        val k = key.filter { !it.isWhitespace() }
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("license", k).apply()
+        license = k
+        isPro = true
+        return true
+    }
 
     fun load(context: Context) {
         val sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         email = sp.getString("email", "").orEmpty()
-        isPro = Pro.verify(email, sp.getString("code", "").orEmpty())
+        license = sp.getString("license", "").orEmpty()
+        isPro = Pro.verify(email, sp.getString("code", "").orEmpty()) || Pro.verifyLicense(license)
     }
 
     fun setEmail(context: Context, value: String) {

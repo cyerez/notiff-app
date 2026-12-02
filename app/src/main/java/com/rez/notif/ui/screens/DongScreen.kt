@@ -1,5 +1,10 @@
 package com.rez.notif.ui.screens
 
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.SwapHoriz
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,8 +84,14 @@ fun DongScreen(nav: Navigator) {
     var adding by remember { mutableStateOf(false) }
 
     Column(Modifier.imePadding()) {
-        GlassTopBar(title = t("حساب دنگ"), subtitle = t("سفر و دورهمی با دوستان"), onBack = nav::back)
+        GlassTopBar(title = t("حساب دنگ"), onBack = nav::back)
         LazyColumn(contentPadding = PaddingValues(bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            item {
+                com.rez.notif.ui.components.ScreenHero(
+                    androidx.compose.material.icons.Icons.Rounded.Groups, t("حساب دنگ"), t("سفر و دورهمی: کی به کی چقدر بده"), color = androidx.compose.ui.graphics.Color(0xFFE57BB8),
+                    stats = trips?.let { l -> listOf(com.rez.notif.ui.components.HeroStat(t("سفر و دورهمی"), fa(l.size))) }.orEmpty(),
+                )
+            }
             item {
                 GlassButton(t("+ سفر یا دورهمی تازه"), onClick = { adding = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
             }
@@ -194,7 +205,7 @@ fun TripScreen(id: Long, nav: Navigator) {
         if (tr == null) return@Column
         LazyColumn(contentPadding = PaddingValues(bottom = 60.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
-                SectionTitle(t("آدم‌ها")) {
+                SectionTitle(t("آدم‌ها"), icon = androidx.compose.material.icons.Icons.Rounded.Person, color = androidx.compose.ui.graphics.Color(0xFFE57BB8)) {
                     GlassChip(t("+ نفر"), false, { editingPerson = -1 })
                 }
             }
@@ -205,7 +216,7 @@ fun TripScreen(id: Long, nav: Navigator) {
                     }
                 }
             }
-            item { SectionTitle(t("روزها")) }
+            item { SectionTitle(t("روزها"), icon = androidx.compose.material.icons.Icons.Rounded.CalendarMonth, color = androidx.compose.ui.graphics.Color(0xFF5B8CFF)) }
             item {
                 FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (tr.days > 1) GlassChip(t("همه روزها"), day == 0, { day = 0 })
@@ -266,7 +277,7 @@ fun TripScreen(id: Long, nav: Navigator) {
             }
             if (tr.expenses.isNotEmpty()) {
                 val balances = Dong.balances(tr)
-                item { SectionTitle(t("تسویه حساب کل سفر")) }
+                item { SectionTitle(t("تسویه حساب کل سفر"), icon = androidx.compose.material.icons.Icons.Rounded.Calculate, color = androidx.compose.ui.graphics.Color(0xFFF2A93B)) }
                 item {
                     GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp) {
                         balances.forEach { b ->
@@ -292,7 +303,7 @@ fun TripScreen(id: Long, nav: Navigator) {
                 }
                 val transfers = Dong.settle(balances)
                 if (transfers.isNotEmpty()) {
-                    item { SectionTitle(t("کی به کی بده")) }
+                    item { SectionTitle(t("کی به کی بده"), icon = androidx.compose.material.icons.Icons.Rounded.SwapHoriz, color = androidx.compose.ui.graphics.Color(0xFF3FB27F)) }
                     item {
                         GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), glow = PlusColor, contentPadding = 12.dp) {
                             transfers.forEach { x ->

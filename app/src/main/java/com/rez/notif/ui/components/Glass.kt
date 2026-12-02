@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.unit.sp
 import com.rez.notif.ui.theme.Backdrop
 import com.rez.notif.ui.theme.Frame
@@ -355,6 +356,8 @@ fun GlassTopBar(
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = g.textDim)
         }
         actions()
+        // The page guide ("!"), when this page has one.
+        if (Help.forTitle(title) != null) { Box(Modifier.size(6.dp)); HelpButton(title) }
     }
 }
 
@@ -373,10 +376,14 @@ fun IconBubble(icon: ImageVector, onClick: () -> Unit, tint: Color? = null) {
 }
 
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+fun SectionTitle(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, color: Color? = null, trailing: @Composable () -> Unit = {}) {
     val g = LocalGlass.current
-    Row(modifier.padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleMedium, color = g.text, modifier = Modifier.weight(1f))
+    val c = color ?: g.accent
+    Row(modifier.padding(start = 20.dp, end = 22.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // A colored mark (or icon) before every section title.
+        if (icon != null) { IconTile(icon, c, 30.dp); Spacer(Modifier.size(10.dp)) }
+        else { Box(Modifier.size(width = 5.dp, height = 20.dp).background(Brush.verticalGradient(listOf(c, c.copy(alpha = 0.4f))), RoundedCornerShape(3.dp))); Spacer(Modifier.size(10.dp)) }
+        Text(text, style = MaterialTheme.typography.titleMedium, color = g.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
         trailing()
     }
 }
