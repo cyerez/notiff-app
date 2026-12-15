@@ -34,13 +34,10 @@ class CalendarWidget : AppWidgetProvider() {
         val pending = goAsync()
         worker.execute {
             try {
-                manager.updateAppWidget(ids, views(context))
-                // Prices are fetched at most every 3 hours; draw again when new ones came.
-                if (com.rez.notif.data.PriceStore.refreshIfOld(context)) {
-                    manager.updateAppWidget(ids, views(context))
-                    NotifWidget.refreshSoon(context)
-                }
+                drawAll(context)
             } finally { pending.finish() }
+            // Prices (at most every 3 hours) are fetched on their own thread, so drawing the widget never waits for the network.
+            priceWorker.execute { runCatching { com.rez.notif.data.PriceStore.refreshIfOld(context) } }
         }
     }
 
@@ -49,9 +46,16 @@ class CalendarWidget : AppWidgetProvider() {
         const val EXTRA_CALENDAR = "open_calendar"
 
         private val worker = Executors.newSingleThreadExecutor()
+
+        /** Price downloads run here, never on [worker], so a slow network never delays a widget update. */
+        private val priceWorker = Executors.newSingleThreadExecutor()
         private val main = Handler(Looper.getMainLooper())
         @Volatile private var scheduled = false
 
+        /**
+         * Called when the app's data changed (a task, an event, a spending...): draws the widget(s) right away.
+         * A tiny delay folds a burst of changes into one draw.
+         */
         fun refreshSoon(context: Context) {
             if (scheduled) return
             scheduled = true
@@ -59,17 +63,22 @@ class CalendarWidget : AppWidgetProvider() {
             main.postDelayed({
                 scheduled = false
                 worker.execute { runCatching { refreshNow(app) } }
-            }, 2_000)
+            }, 250)
         }
 
         private fun refreshNow(context: Context) {
+            runCatching { drawAll(context) }
+            // Prices are fetched at most every 3 hours; when new ones arrive they are saved and the widget is drawn again.
+            priceWorker.execute { runCatching { com.rez.notif.data.PriceStore.refreshIfOld(context) } }
+        }
+
+        /** Draws every calendar widget (both widget types show the same thing). Blocking: call it off the main thread. */
+        fun drawAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, CalendarWidget::class.java))
+            val cal = manager.getAppWidgetIds(ComponentName(context, CalendarWidget::class.java))
+            val old = manager.getAppWidgetIds(ComponentName(context, NotifWidget::class.java))
+            val ids = cal + old
             if (ids.isNotEmpty()) manager.updateAppWidget(ids, views(context))
-            if (com.rez.notif.data.PriceStore.refreshIfOld(context)) {
-                if (ids.isNotEmpty()) manager.updateAppWidget(ids, views(context))
-                NotifWidget.refreshSoon(context)
-            }
         }
 
         private fun color(k: Planner.MarkKind): Int = when (k) {

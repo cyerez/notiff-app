@@ -9,7 +9,9 @@ import java.time.temporal.ChronoField
  * about money, in the spirit of the app. Mourning days get no quip (and the home shows no joke on them).
  * Pure Kotlin, tested.
  *
- * Islamic dates use java.time's Hijri calendar (Umm al-Qura); Iran's official date can be a day off.
+ * The lunar (Hijri) dates follow Iran's official calendar, not the Saudi Umm al-Qura one that java.time's
+ * HijrahDate uses: the start of each month (taken from time.ir) is kept in [LUNAR_STARTS], so the
+ * occasions land on the right day (Umm al-Qura can be a day later). Outside the table HijrahDate is used.
  */
 object Occasions {
     data class Occasion(
@@ -70,6 +72,55 @@ object Occasions {
 
     private val SAFAR_END = o("شهادت امام رضا", "Martyrdom of Imam Reza", holiday = true, mourning = true)
 
+    /** First lunar month of the table in [LUNAR_STARTS]. */
+    private const val LUNAR_FIRST_YEAR = 1445
+    private const val LUNAR_FIRST_MONTH = 9
+
+    /**
+     * Epoch day of the 1st of every Iranian lunar month, one after another, starting at Rajab 1445
+     * (1403/4/30) and ending at Muharram 1453 (~1410/6/10). Taken from Iran's official calendar
+     * (time.ir). Month lengths are 29 or 30 days here and match the official one-day holidays.
+     */
+    private val LUNAR_STARTS: LongArray = longArrayOf(
+    19794L, 19823L, 19853L, 19882L, 19911L, 19941L, 19971L, 20001L, 20030L, 20060L, 20090L, 20119L,
+    20149L, 20178L, 20207L, 20236L, 20266L, 20295L, 20325L, 20355L, 20384L, 20414L, 20444L, 20474L,
+    20503L, 20533L, 20562L, 20591L, 20620L, 20650L, 20679L, 20709L, 20738L, 20768L, 20798L, 20828L,
+    20857L, 20887L, 20916L, 20946L, 20975L, 21005L, 21034L, 21063L, 21093L, 21122L, 21152L, 21182L,
+    21211L, 21241L, 21271L, 21301L, 21330L, 21360L, 21389L, 21419L, 21448L, 21477L, 21507L, 21536L,
+    21566L, 21595L, 21625L, 21655L, 21684L, 21714L, 21744L, 21773L, 21803L, 21832L, 21861L, 21891L,
+    21920L, 21950L, 21979L, 22009L, 22038L, 22068L, 22098L, 22128L, 22157L, 22187L, 22216L, 22245L,
+    22275L, 22304L, 22334L, 22363L, 22393L, 22422L, 22452L, 22482L, 22512L, 22541L,
+    )
+
+    /** Index in [LUNAR_STARTS] of the month that [day] falls in, or -1 when outside the table. */
+    private fun lunarIndex(day: Long): Int {
+        if (day < LUNAR_STARTS[0]) return -1
+        val last = LUNAR_STARTS.size - 1
+        if (day >= LUNAR_STARTS[last] + 30) return -1
+        var lo = 0
+        var hi = last
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (LUNAR_STARTS[mid] <= day) lo = mid else hi = mid - 1
+        }
+        return lo
+    }
+
+    /** The Iranian lunar date (year, month, day) of epoch [day], or null when outside the table. */
+    fun lunarDate(day: Long): Triple<Int, Int, Int>? {
+        val li = lunarIndex(day)
+        if (li < 0) return null
+        val total = LUNAR_FIRST_YEAR * 12 + (LUNAR_FIRST_MONTH - 1) + li
+        return Triple(total / 12, total % 12 + 1, (day - LUNAR_STARTS[li]).toInt() + 1)
+    }
+
+    /** Epoch day of [hd] [hm] [hy] in the Iranian lunar calendar, or null when outside the table. */
+    fun lunarEpochDay(hy: Int, hm: Int, hd: Int): Long? {
+        val i = (hy - LUNAR_FIRST_YEAR) * 12 + (hm - LUNAR_FIRST_MONTH)
+        if (i !in LUNAR_STARTS.indices) return null
+        return LUNAR_STARTS[i] + (hd - 1)
+    }
+
     /** Gregorian calendar: month to day. */
     private val GREGORIAN: Map<Pair<Int, Int>, Occasion> = mapOf(
         (1 to 1) to o("سال نو میلادی", "New Year", "سال نو میلادی مبارک؛ قسط‌ها ولی هنوز شمسی‌ان."),
@@ -86,7 +137,17 @@ object Occasions {
         if (j.m == 12 && Jalali.weekday(day) == 3 && Jalali.ofEpochDay(day + 8).m == 1) {
             out += o("چهارشنبه‌سوری", "Chaharshanbe Suri", "از روی آتیش بپر، نه از روی بودجه!")
         }
-        runCatching {
+        val li = lunarIndex(day)
+        if (li >= 0) {
+            // Iran's official lunar calendar (the table above).
+            val hm = (LUNAR_FIRST_YEAR * 12 + LUNAR_FIRST_MONTH - 1 + li) % 12 + 1
+            val hd = (day - LUNAR_STARTS[li]).toInt() + 1
+            HIJRI[hm to hd]?.let { out += it }
+            // Martyrdom of Imam Reza is the last day of Safar (29 or 30 days, depending on the year).
+            val safarLength = if (li + 1 < LUNAR_STARTS.size) (LUNAR_STARTS[li + 1] - LUNAR_STARTS[li]).toInt() else 30
+            if (hm == 2 && hd == safarLength) out += SAFAR_END
+        } else runCatching {
+            // Outside the table: java.time's Hijri calendar (Umm al-Qura); can be a day off from Iran.
             val h = HijrahDate.from(LocalDate.ofEpochDay(day))
             val hm = h.get(ChronoField.MONTH_OF_YEAR)
             val hd = h.get(ChronoField.DAY_OF_MONTH)

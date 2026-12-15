@@ -14,6 +14,8 @@ object PriceStore {
     private const val FILE = "prices"
     private const val URL_PRICES = "https://call1.tgju.org/ajax.json"
     private const val MAX_AGE_MS = 3 * 3_600_000L
+    /** After a failed download (offline, bad file) try again after this long, not after the full 3 hours. */
+    private const val RETRY_FAILED_MS = 5 * 60_000L
 
     data class Saved(val quotes: List<Prices.Quote>, val fetchedAt: Long)
 
@@ -28,14 +30,20 @@ object PriceStore {
         val now = System.currentTimeMillis()
         val sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         if (!force && now - sp.getLong("tried", 0) < MAX_AGE_MS) return false
-        sp.edit().putLong("tried", now).apply()
-        val text = runCatching { download() }.getOrNull() ?: return false
-        val quotes = Prices.parse(text)
-        if (quotes.isEmpty()) return false
+        val text = runCatching { download() }.getOrNull()
+        val quotes = text?.let { Prices.parse(it) }.orEmpty()
+        if (quotes.isEmpty()) {
+            // Failed: try again in a few minutes instead of locking the prices for 3 hours.
+            sp.edit().putLong("tried", now - MAX_AGE_MS + RETRY_FAILED_MS).apply()
+            return false
+        }
         sp.edit().apply {
             quotes.forEach { putString(it.item.name, Prices.encode(it)) }
             putLong("at", now)
+            putLong("tried", now)
         }.apply()
+        // The widget shows the same prices: redraw it right away instead of waiting for its next update.
+        runCatching { com.rez.notif.widget.CalendarWidget.refreshSoon(context) }
         return true
     }
 
