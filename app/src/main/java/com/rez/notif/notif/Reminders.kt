@@ -325,27 +325,7 @@ object Reminders {
     }
 }
 
-/** Summary times ("digest"): the quiet summary appears only at the hours the user picked. */
-object Digest {
-    fun arm(context: Context) {
-        val am = context.getSystemService(AlarmManager::class.java) ?: return
-        val pi = Reminders.alarmIntent(context, AlarmReceiver.ACTION_DIGEST)
-        val hours = NotifApp.repo(context).prefs.current.digestHours
-        if (hours.isEmpty()) { am.cancel(pi); return }
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next(hours, System.currentTimeMillis()), pi)
-    }
-
-    fun next(hours: Set<Int>, now: Long): Long {
-        val c = Calendar.getInstance().apply { timeInMillis = now; set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
-        repeat(48) {
-            c.add(Calendar.HOUR_OF_DAY, 1)
-            if (c.get(Calendar.HOUR_OF_DAY) in hours) return c.timeInMillis
-        }
-        return now + 86_400_000L
-    }
-}
-
-/** Wakes up for reminders and digest times, and sets the alarms again after a reboot. */
+/** Wakes up for reminders, and sets the alarms again after a reboot. */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val done = goAsync()
@@ -353,8 +333,7 @@ class AlarmReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     ACTION_REMIND -> Reminders.fire(context)
-                    ACTION_DIGEST -> { SummaryNotifier.update(context, digest = true); Digest.arm(context) }
-                    else -> { Reminders.arm(context); Digest.arm(context) }
+                    else -> Reminders.arm(context)
                 }
             } catch (_: Exception) {
             } finally {
@@ -365,6 +344,5 @@ class AlarmReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_REMIND = "com.rez.notif.REMIND"
-        const val ACTION_DIGEST = "com.rez.notif.DIGEST"
     }
 }

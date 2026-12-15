@@ -17,11 +17,8 @@ object SmsNotifier {
     private const val CHANNEL = "sms"
     const val EXTRA_ADDRESS = "open_sms_address"
 
-    /**
-     * [stay] false: the notification rings and then leaves the status bar after the user's hold time (Settings), the same
-     * way hidden notifications behaved before (they live on inside the app and in the summary).
-     */
-    fun show(context: Context, address: String, body: String, stay: Boolean) {
+    /** Shows the "new SMS" notification of the phone's messages. */
+    fun show(context: Context, address: String, body: String) {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
@@ -47,10 +44,6 @@ object SmsNotifier {
             .setContentIntent(open)
             .setAutoCancel(true)
             .setShowWhen(true)
-        val prefs = com.rez.notif.NotifApp.repo(context).prefs.current
-        val locked = context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
-        // With a smartwatch and a locked phone, the notification stays so the watch keeps it.
-        if (!stay && !(prefs.watchMode && locked)) b.setTimeoutAfter(maxOf(4, com.rez.notif.NotifApp.repo(context).prefs.current.holdSeconds) * 1000L)
         nm.notify(id, b.build())
     }
 

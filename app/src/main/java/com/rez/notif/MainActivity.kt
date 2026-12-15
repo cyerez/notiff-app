@@ -6,8 +6,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
-import com.rez.notif.notif.NotifListener
-import com.rez.notif.notif.SummaryNotifier
 import com.rez.notif.security.AppLock
 import com.rez.notif.security.WalletVault
 import com.rez.notif.sms.HeadlessSmsSendService
@@ -86,8 +84,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         AppLock.onLeave()
         WalletVault.lock()
-        // Time away (and the summary notification) counts from when the user left the app.
-        NotifApp.repo(this).let { r -> if (r.prefs.current.firstScanDone) r.prefs.update { it.copy(lastSeen = System.currentTimeMillis()) } }
         super.onStop()
     }
 
@@ -99,24 +95,14 @@ class MainActivity : ComponentActivity() {
         // Catch SMS that arrived while the app was not running (for example right after a reboot).
         val repo = NotifApp.repo(this)
         if (!repo.prefs.current.firstScanDone) return
-        // Everything new is now in front of the user: reset the summary notification.
-        val now = System.currentTimeMillis()
-        repo.prefs.update {
-            val away = if (it.lastSeen > 0 && now - it.lastSeen > 2 * 3_600_000L) it.lastSeen else it.awaySince
-            it.copy(lastSeen = now, awaySince = away)
-        }
-        SummaryNotifier.clear(this)
         lifecycleScope.launch {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 // Contacts may have changed while the app was closed.
                 com.rez.notif.sms.ContactNames.refresh(this@MainActivity)
             }
             if (hasSmsPermission()) runCatching { repo.syncSms() }
-            runCatching { repo.autoCleanIfDue() }
             runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.ensureLearner() } }
         }
-        // Opening the app tidies the status bar (see Repository.keepInShade).
-        if (repo.prefs.current.clearOnOpen) NotifListener.instance?.clearNonEssential()
     }
 
     private fun hasSmsPermission() =

@@ -50,30 +50,8 @@ class NotifWidget : AppWidgetProvider() {
         }
 
         private fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
-            val repo = NotifApp.repo(context)
-            val s = repo.prefs.current
-            // Money-manager mode: unread counts mean little, so this widget shows the calendar widget instead.
-            if (!s.notifModule) { manager.updateAppWidget(ids, CalendarWidget.views(context)); return }
-            val w = repo.widgetData()
-            val views = RemoteViews(context.packageName, R.layout.widget_notif)
-            views.setTextViewText(R.id.widget_title, t("شاخ گاو"))
-            views.setTextViewText(R.id.widget_today, t("امروز") + " " + fa(w.today))
-            views.setTextViewText(R.id.widget_unread, fa(w.unread) + t(" خونده‌نشده"))
-            val chips = listOf(R.id.widget_c1, R.id.widget_c2, R.id.widget_c3)
-            val main = w.counts.filter { it.category in s.mainCategories && it.category != Category.ADS.id }
-                .sortedByDescending { it.unread }.take(3)
-            chips.forEachIndexed { i, id ->
-                val c = main.getOrNull(i)
-                views.setTextViewText(id, if (c == null) "" else t(Category.of(c.category).label) + " " + fa(c.unread))
-                views.setInt(id, "setVisibility", if (c == null) android.view.View.INVISIBLE else android.view.View.VISIBLE)
-            }
-            val open = PendingIntent.getActivity(
-                context, 0,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, open)
-            manager.updateAppWidget(ids, views)
+            // The app is a money manager: this widget shows the calendar (and prices) widget.
+            manager.updateAppWidget(ids, CalendarWidget.views(context))
         }
     }
 }

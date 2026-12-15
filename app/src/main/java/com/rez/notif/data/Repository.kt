@@ -165,84 +165,6 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
 
     suspend fun relabelOthersNow(): Int = withContext(Dispatchers.IO) { relabelOthers() }
 
-    // ---------- important & while you were away ----------
-
-    /** Unread things of the last two days that matter most (chosen people, missed calls, personal, money). */
-    private fun scoreOf(it: Item, now: Long) = Priority.score(
-        Priority.Input(
-            Category.of(it.category), it.vipId > 0, it.isValuable, it.isStarred, it.isRead, now - it.timestamp,
-            isQuestion = Priority.isQuestion(it.body),
-        ),
-    )
-
-    suspend fun important(): List<Item> = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        db.query(ItemQuery(sinceMillis = now - 48 * 3_600_000L, limit = 400))
-            .filter { !it.isRead }
-            .map { it to scoreOf(it, now) }
-            .filter { it.second >= Priority.IMPORTANT }
-            .sortedByDescending { it.second }
-            .take(5)
-            .map { it.first }
-    }
-
-    /** The home tab: a fresh login code, what needs you (chosen people, questions, missed calls…), and the rest of today. */
-    data class HomeFeed(val code: Item?, val needsYou: List<Item>, val recent: List<Item>)
-
-    suspend fun homeFeed(): HomeFeed = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        val week = db.query(ItemQuery(sinceMillis = now - 7 * 86_400_000L, limit = 2000))
-        val items = week.filter { now - it.timestamp < 48 * 3_600_000L }
-        val code = items.firstOrNull { it.category == Category.OTP.id && now - it.timestamp < 10 * 60_000L }
-        // Missed calls and chosen people stay until read (a whole week); other important things for 48 hours.
-        val needsYou = week
-            .filter { !it.isRead && it.category != Category.OTP.id }
-            .filter { neverMiss(it) || (now - it.timestamp < 48 * 3_600_000L && scoreOf(it, now) >= Priority.IMPORTANT) }
-            .sortedByDescending { it.timestamp }
-            .take(40)
-        val shown = needsYou.map { it.id }.toSet() + listOfNotNull(code?.id)
-        val since = dayStart().coerceAtMost(now - 12 * 3_600_000L)
-        val recent = items.filter { it.timestamp >= since && it.id !in shown && !isClutter(it, now) }.take(30)
-        HomeFeed(code, needsYou, recent)
-    }
-
-    /** Missed calls and messages from chosen people: never hidden from the status bar, kept on Home until read. */
-    fun neverMiss(i: Item) = i.category == Category.MISSED.id || i.vipId > 0
-
-    /** What counts as clutter in "today": ads, operator and system messages, and login codes older than an hour. */
-    val clutterCategories = setOf(Category.OPERATOR.id, Category.SYSTEM.id)
-
-    private fun isClutter(i: Item, now: Long) =
-        i.isAd || i.category in clutterCategories || (i.category == Category.OTP.id && now - i.timestamp > 3_600_000L)
-
-    fun dayStart(): Long = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
-    /** Today's items; without [all], the clutter is left out. Returns (shown, clutter). */
-    suspend fun today(all: Boolean): Pair<List<Item>, List<Item>> = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        val items = db.query(ItemQuery(sinceMillis = dayStart(), includeAds = true, limit = 2000))
-        val (junk, good) = items.partition { isClutter(it, now) && it.vipId == 0L && !it.isStarred && !it.isValuable }
-        (if (all) items else good) to junk
-    }
-
-    data class Away(val since: Long, val total: Int, val byCategory: List<Pair<Category, Int>>, val vip: Int)
-
-    /** What came in while the user was away (set when the app opens after 2+ hours). */
-    suspend fun awaySummary(): Away? = withContext(Dispatchers.IO) {
-        val since = prefs.current.awaySince
-        if (since <= 0) return@withContext null
-        val items = db.query(ItemQuery(sinceMillis = since, limit = 2000))
-        if (items.isEmpty()) return@withContext null
-        Away(
-            since = since,
-            total = items.size,
-            byCategory = items.groupBy { Category.of(it.category) }.map { it.key to it.value.size }.sortedByDescending { it.second },
-            vip = items.count { it.vipId > 0 },
-        )
-    }
-
     /** A chosen person's message is never an ad. */
     private fun vipSafe(r: Classifier.Result, vip: VipPerson?): Classifier.Result =
         if (vip != null && r.category == Category.ADS) r.copy(category = Category.PERSONAL) else r
@@ -257,9 +179,9 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
     }
 
     /** What to do with a new SMS while Notif is the default SMS app. */
-    data class SmsDecision(val notify: Boolean, val code: String?, val isAd: Boolean, val block: Boolean)
+    data class SmsDecision(val isAd: Boolean, val block: Boolean)
 
-    /** Stores a new SMS (default SMS app mode) and decides: notify, show only a code, or stay quiet. */
+    /** Stores a new SMS (default SMS app mode). Only ad SMS can be kept out of the phone's inbox. */
     fun receiveSms(raw: RawSms): SmsDecision {
         val (item, rule) = applyRule(smsToItemPlain(raw))
         if (db.insert(item)) {
@@ -267,34 +189,18 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
             if (rule?.action == RuleAction.REMIND) remindNow(item.sourceKey)
             afterNew(item)
         }
-        val category = Category.of(item.category)
-        val vip = vipPeople().firstOrNull { it.id == item.vipId }
-        val code = codeFor(category, raw.body)
-        val hide = hideNow(category, vip, raw.date, code != null, rule)
-        val s = prefs.current
         return SmsDecision(
-            notify = !hide,
-            code = code,
             isAd = item.isAd,
-            block = item.isAd && s.hideAds && s.blockAdSms,
+            block = item.isAd && prefs.current.blockAdSms,
         )
     }
 
-    /** Stores a notification. Returns true when the listener should remove it from the status bar (an ad). */
-    /** What the listener should do with a notification: hide it, and maybe show the code with a copy button. */
-    /** [holdMs]: how long a hidden notification may stay in the status bar first (counted from when it was posted). */
-    data class Decision(val hide: Boolean, val code: String?, val holdMs: Long = 0, val sourceKey: String = "")
-
-    fun addNotification(n: NotificationIn): Decision {
-        if (n.isSmsApp) {
-            // The SMS itself is stored by SmsReceiver. Here we only decide whether to hide its notification.
-            val vip = VipMatcher.match(vipPeople(), true, n.title, "", n.text)
-            val r = vipSafe(Classifier.classify(Classifier.Input(true, n.title, "", n.text), overrides()), vip)
-            val rule = Rules.first(rules(), Rules.Input(true, "", n.title, n.text, r.category.id, hourOf(n.postTime)))
-            val cat = if (rule?.action == RuleAction.MOVE) Category.of(rule.target) else r.category
-            val code = codeFor(cat, n.text)
-            return Decision(hideNow(cat, vip, n.postTime, code != null, rule), code, holdFor(cat, code, rule, n.postTime))
-        }
+    /**
+     * Stores a notification from the bank (Blu). The bank sends account balance and spending as
+     * notifications instead of SMS; this keeps the ledger and the account balances up to date.
+     * Nothing is ever hidden, changed or canceled in the status bar.
+     */
+    fun addNotification(n: NotificationIn) {
         val vip = VipMatcher.match(vipPeople(), false, n.title, n.title, n.text)
         val r = vipSafe(
             Classifier.classify(
@@ -327,47 +233,6 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
             if (rule?.action == RuleAction.REMIND) remindNow(stored.sourceKey)
             afterNew(stored)
         }
-        val cat = Category.of(stored.category)
-        val code = codeFor(cat, n.title + "\n" + n.text)
-        return Decision(hideNow(cat, vip, n.postTime, code != null, rule), code, holdFor(cat, code, rule, n.postTime), key)
-    }
-
-    /** A code to show with a copy button, only when we are hiding notifications and replacing codes. */
-    private fun codeFor(category: Category, text: String): String? {
-        val s = prefs.current
-        if (category != Category.OTP || !s.hideAll || !s.keepOtp) return null
-        return Classifier.extractCode(text)
-    }
-
-    /** Normal messages stay a little while so they can be read; ads, codes we replaced and quiet hours go at once. */
-    private fun holdFor(category: Category, code: String?, rule: Rule?, postTime: Long): Long {
-        if (code != null || category == Category.ADS || rule?.action == RuleAction.DELETE || inQuietHours(postTime)) return 0
-        return prefs.current.holdSeconds * 1000L
-    }
-
-    /** Should this notification leave the status bar right away? */
-    private fun hideNow(category: Category, vip: VipPerson?, postTime: Long, replacedByOurCode: Boolean = false, rule: Rule? = null): Boolean {
-        val s = prefs.current
-        val freshCode = s.keepOtp && category == Category.OTP && System.currentTimeMillis() - postTime < 10 * 60_000L
-        // The user's own rules come first.
-        when (rule?.action) {
-            RuleAction.ALERT -> return freshCode && replacedByOurCode
-            RuleAction.QUIET, RuleAction.DELETE, RuleAction.REMIND -> return !(freshCode && !replacedByOurCode)
-            else -> {}
-        }
-        // Missed calls and chosen people are never taken off the status bar (unless the user's own rule says so).
-        if (category == Category.MISSED || vip != null) return false
-        if (!s.hideAll) return (s.hideAds && category == Category.ADS) || (inQuietHours(postTime) && !freshCode)
-        // A fresh code stays visible: either as our own copy-button notification, or the original.
-        if (freshCode) return replacedByOurCode
-        if (s.keepVip && vip != null && !inQuietHours(postTime)) return false
-        return true
-    }
-
-    /** Inside the user's quiet hours (only rules marked "always show" and fresh codes get through). */
-    fun inQuietHours(time: Long = System.currentTimeMillis()): Boolean {
-        val s = prefs.current
-        return s.quietFrom >= 0 && s.quietTo >= 0 && s.quietFrom != s.quietTo && Rules.inHours(s.quietFrom, s.quietTo, hourOf(time))
     }
 
     private fun hourOf(t: Long) = Calendar.getInstance().apply { timeInMillis = t }.get(Calendar.HOUR_OF_DAY)
@@ -1172,58 +1037,6 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         else MoneySummary(s.out, s.inn, s.count, accounts.values.toList(), since, s.internal, s.byKind)
     }
 
-    // ---------- weekly report ----------
-
-    data class Weekly(val total: Int, val hidden: Int, val ads: Int, val noisy: List<AppCount>)
-
-    /** This week in numbers, and the noisiest apps (with a one-tap rule to quiet them). */
-    suspend fun weekly(): Weekly = withContext(Dispatchers.IO) {
-        val since = System.currentTimeMillis() - 7 * 86_400_000L
-        val items = db.query(ItemQuery(sinceMillis = since, includeAds = true, limit = 20000))
-        val notifs = items.filter { it.source == Source.NOTIFICATION }
-        val noisy = notifs.filter { it.vipId == 0L && it.category !in setOf(Category.OTP.id, Category.BANK.id, Category.PERSONAL.id) }
-            .groupBy { it.packageName }
-            .map { (pkg, l) -> AppCount(l.first().appName, pkg, l.size) }
-            .sortedByDescending { it.total }
-            .take(3)
-        Weekly(items.size, if (prefs.current.hideAll) notifs.size else notifs.count { it.isAd }, items.count { it.isAd }, noisy)
-    }
-
-    /**
-     * What arrived after the app was last opened and is still unread (for the summary notification). Ads are left out.
-     * SMS the user already read in the phone's messages app count as read here too.
-     */
-    fun newSince(since: Long): List<Item> {
-        val items = db.query(ItemQuery(sinceMillis = maxOf(since + 1, System.currentTimeMillis() - 24 * 3_600_000L), limit = 300))
-            .filter { !it.isRead }
-        val sms = items.filter { it.source == Source.SMS }
-        if (sms.isEmpty()) return items
-        val read = com.rez.notif.sms.SmsReader.readBodies(context, sms.minOf { it.timestamp } - 120_000L)
-        val readElsewhere = sms.filter { it.body.trim() in read }
-        if (readElsewhere.isEmpty()) return items
-        db.markRead(readElsewhere.map { it.id })
-        changed()
-        val gone = readElsewhere.map { it.id }.toSet()
-        return items.filter { it.id !in gone }
-    }
-
-    /** The app's own notification for this item was opened or swiped away, so the user has seen it. */
-    fun seenByKey(sourceKey: String): Boolean {
-        val id = db.idOf(sourceKey) ?: return false
-        db.markRead(listOf(id))
-        changed()
-        return true
-    }
-
-    /** The user tapped an app's icon in the summary: that app's new items are seen. */
-    fun seenApp(pkg: String, sms: Boolean) {
-        val since = maxOf(prefs.current.lastSeen, prefs.current.summarySeen)
-        val ids = newSince(since).filter { if (sms) it.source == Source.SMS || it.packageName.isBlank() else it.packageName == pkg && it.source != Source.SMS }.map { it.id }
-        if (ids.isEmpty()) return
-        db.markRead(ids)
-        changed()
-    }
-
     // ---------- first scan (the "first brain") ----------
 
     /** Reads every SMS, classifies, fixes gaps by sender, stores, and returns category suggestions. */
@@ -1382,64 +1195,6 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         removeFromPhone(ids)
         changed()
         ids
-    }
-
-    private fun cleanupQuery(rule: CleanupRule) = ItemQuery(
-        category = rule.category,
-        beforeMillis = System.currentTimeMillis() - rule.days * 86_400_000L,
-        excludeKept = true,
-        includeAds = true,
-        limit = Int.MAX_VALUE,
-    )
-
-    suspend fun cleanupPreview(): Map<CleanupRule, Int> = withContext(Dispatchers.IO) {
-        CleanupRule.entries.associateWith { db.count(cleanupQuery(it)) }
-    }
-
-    suspend fun runCleanup(rules: Set<CleanupRule>): Int = withContext(Dispatchers.IO) {
-        var n = 0
-        rules.forEach { rule ->
-            val ids = db.ids(cleanupQuery(rule))
-            db.delete(ids)
-            removeFromPhone(ids)
-            n += ids.size
-        }
-        if (n > 0) changed()
-        n
-    }
-
-    /** Runs the chosen cleanup rules at most once a day, when the user turned auto clean on. */
-    suspend fun autoCleanIfDue() {
-        val s = prefs.current
-        if (!s.autoClean || System.currentTimeMillis() - s.lastAutoClean < 86_400_000L) return
-        runCleanup(s.cleanupRules.mapNotNull { runCatching { CleanupRule.valueOf(it) }.getOrNull() }.toSet())
-        prefs.update { it.copy(lastAutoClean = System.currentTimeMillis()) }
-    }
-
-    // ---------- status bar ----------
-
-    /**
-     * Decides what stays in the phone's notification shade when the app is opened:
-     * chosen people, main categories, valuable items, and fresh login codes (under 10 minutes).
-     */
-    fun keepInShade(packageName: String, isSmsApp: Boolean, title: String, text: String, postTime: Long): Boolean {
-        val vip = VipMatcher.match(vipPeople(), isSmsApp, title, if (isSmsApp) "" else title, text)
-        val r = if (isSmsApp) {
-            Classifier.classify(Classifier.Input(true, title, "", text), overrides())
-        } else {
-            Classifier.classify(Classifier.Input(false, title, title, text, packageName), overrides())
-        }
-        val rule = Rules.first(rules(), Rules.Input(isSmsApp, packageName, title, text, r.category.id, hourOf(postTime)))
-        when (rule?.action) {
-            RuleAction.ALERT -> return true
-            RuleAction.QUIET, RuleAction.DELETE, RuleAction.REMIND -> return false
-            else -> {}
-        }
-        if (prefs.current.hideAll) return !hideNow(r.category, vip, postTime)
-        if (vip != null) return true
-        if (r.isValuable) return true
-        if (r.category == Category.OTP) return System.currentTimeMillis() - postTime < 10 * 60_000L
-        return r.category.id in prefs.current.mainCategories
     }
 
     // ---------- learned rules ----------

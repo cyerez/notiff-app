@@ -27,7 +27,7 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Reminders and summary hours come back after the phone restarts -->
+    <!-- Reminders come back after the phone restarts -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Open the SMS app and any launcher app -->
@@ -115,9 +115,6 @@
                 android:resource="@xml/widget_info" />
         </receiver>
         <receiver
-            android:name=".notif.CopyCodeReceiver"
-            android:exported="false" />
-        <receiver
             android:name=".notif.LedgerAskReceiver"
             android:exported="false" />
         <receiver
@@ -141,17 +138,6 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity-alias>
-
-        <receiver
-            android:name=".notif.SummarySeenReceiver"
-            android:exported="false" />
-        <activity
-            android:name=".notif.OpenAppActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Phase 5: default SMS app parts -->
         <receiver
@@ -184,19 +170,7 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
         </service>
-        <!-- Quick-settings tile: copy the newest login code -->
-        <service
-            android:name=".notif.CodeTile"
-            android:exported="true"
-            android:icon="@drawable/ic_stat_notif"
-            android:label="@string/code_tile"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
-        <!-- "Remind me later", reminder rules and summary hours -->
+        <!-- Bill, to-do and calendar reminders -->
         <receiver
             android:name=".notif.AlarmReceiver"
             android:exported="true">

@@ -27,24 +27,15 @@ import com.rez.notif.NotifApp
 import com.rez.notif.data.Repository
 import com.rez.notif.security.AppLock
 import com.rez.notif.ui.components.GlassBackground
-import com.rez.notif.ui.screens.CategoryScreen
 import com.rez.notif.ui.screens.ConversationScreen
 import com.rez.notif.ui.screens.OcrScreen
 import com.rez.notif.ui.screens.BackupScreen
-import com.rez.notif.ui.screens.CleanupScreen
-import com.rez.notif.ui.screens.LearnedScreen
 import com.rez.notif.ui.screens.LockScreen
-import com.rez.notif.ui.screens.VipPersonScreen
-import com.rez.notif.ui.screens.VipScreen
 import com.rez.notif.ui.screens.WalletScreen
 import com.rez.notif.ui.screens.HomeScreen
 import com.rez.notif.ui.screens.OnboardingScreen
 import com.rez.notif.ui.screens.ScanScreen
-import com.rez.notif.ui.screens.SearchScreen
 import com.rez.notif.ui.screens.SettingsScreen
-import com.rez.notif.ui.screens.SpecialList
-import com.rez.notif.ui.screens.SpecialListScreen
-import com.rez.notif.ui.screens.StatsScreen
 import com.rez.notif.ui.theme.NotifTheme
 
 /** The screens of the app. */
@@ -52,20 +43,11 @@ sealed interface Screen {
     data object Onboarding : Screen
     data object Scan : Screen
     data object Home : Screen
-    data class CategoryList(val categoryId: String) : Screen
-    data class Special(val kind: SpecialList) : Screen
-    data object Search : Screen
-    data object Stats : Screen
     data object Settings : Screen
-    data object Cleanup : Screen
-    data object Learned : Screen
     data object Backup : Screen
     data object Wallet : Screen
-    data object Vip : Screen
-    data class VipPerson(val id: Long, val name: String) : Screen
     data class Conversation(val address: String, val draft: String = "") : Screen
     data class Ocr(val uri: String? = null) : Screen
-    data object Rules : Screen
     data object Money : Screen
     data object Dong : Screen
     data object Pro : Screen
@@ -75,9 +57,7 @@ sealed interface Screen {
     data object Budget : Screen
     data object Ledger : Screen
     data object Commitments : Screen
-    data object Transfer : Screen
     data class Trip(val id: Long) : Screen
-    data class RuleEdit(val rule: com.rez.notif.classify.Rule) : Screen
 }
 
 /** Screens asked for from outside the UI tree: a tapped SMS notification, "send message" from another app. */
@@ -148,20 +128,11 @@ fun AppRoot() {
                         })
                         Screen.Scan -> ScanScreen(onDone = { nav.reset(Screen.Home) })
                         Screen.Home -> HomeScreen(nav)
-                        is Screen.CategoryList -> CategoryScreen(screen.categoryId, nav)
-                        is Screen.Special -> SpecialListScreen(screen.kind, nav)
-                        Screen.Search -> SearchScreen(nav)
-                        Screen.Stats -> StatsScreen(nav)
                         Screen.Settings -> SettingsScreen(nav)
-                        Screen.Cleanup -> CleanupScreen(nav)
-                        Screen.Learned -> LearnedScreen(nav)
                         Screen.Backup -> BackupScreen(nav)
                         Screen.Wallet -> WalletScreen(nav)
-                        Screen.Vip -> VipScreen(nav)
-                        is Screen.VipPerson -> VipPersonScreen(screen.id, screen.name, nav)
                         is Screen.Conversation -> ConversationScreen(screen.address, screen.draft, nav)
                         is Screen.Ocr -> OcrScreen(screen.uri, nav)
-                        Screen.Rules -> com.rez.notif.ui.screens.RulesScreen(nav)
                         Screen.Money -> com.rez.notif.ui.screens.MoneyScreen(nav)
                         Screen.Dong -> com.rez.notif.ui.screens.DongScreen(nav)
                         Screen.Pro -> com.rez.notif.ui.screens.ProScreen(nav)
@@ -170,9 +141,7 @@ fun AppRoot() {
                         Screen.Budget -> com.rez.notif.ui.screens.BudgetScreen(nav)
                         Screen.Ledger -> com.rez.notif.ui.screens.LedgerScreen(nav)
                         Screen.Commitments -> com.rez.notif.ui.screens.CommitmentsScreen(nav)
-                        Screen.Transfer -> com.rez.notif.ui.screens.TransferScreen(nav)
                         is Screen.Trip -> com.rez.notif.ui.screens.TripScreen(screen.id, nav)
-                        is Screen.RuleEdit -> com.rez.notif.ui.screens.RuleEditScreen(screen.rule, nav)
                     }
                 }
             }

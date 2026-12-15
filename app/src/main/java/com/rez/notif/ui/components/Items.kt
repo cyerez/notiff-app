@@ -10,7 +10,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.automirrored.rounded.Send
 import com.rez.notif.i18n.t
 import com.rez.notif.sms.ContactNames
-import com.rez.notif.notif.CodeNotifier
 import com.rez.notif.classify.Classifier
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.foundation.background
@@ -404,7 +403,7 @@ fun ItemSheet(item: Item, onDismiss: () -> Unit, onDeleted: (List<Long>) -> Unit
                 GlassButton(
                     text = t("کپی کد ") + fa(code),
                     icon = Icons.Rounded.ContentCopy,
-                    onClick = { CodeNotifier.copy(context, code) },
+                    onClick = { copyCodeText(context, code) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -493,15 +492,6 @@ fun ItemSheet(item: Item, onDismiss: () -> Unit, onDeleted: (List<Long>) -> Unit
                         scope.launch { repo.addVip(name, numbers) }
                     })
                 }
-                GlassButton(t("ساختن قانون"), icon = Icons.Rounded.Tune, primary = false, onClick = {
-                    val rule = com.rez.notif.classify.Rule(
-                        name = who,
-                        apps = setOf(if (item.source == Source.SMS) "sms" else item.packageName),
-                        sender = if (item.source == Source.SMS) item.sender else "",
-                    )
-                    onDismiss()
-                    com.rez.notif.ui.OpenRequests.open(com.rez.notif.ui.Screen.RuleEdit(rule))
-                })
                 GlassButton(t("حذف"), icon = Icons.Rounded.Delete, primary = false, onClick = {
                     scope.launch {
                         onDeleted(repo.delete(listOf(item)))
@@ -547,13 +537,24 @@ fun ItemSheet(item: Item, onDismiss: () -> Unit, onDeleted: (List<Long>) -> Unit
 fun codeOf(item: Item): String? =
     if (item.category == Category.OTP.id) Classifier.extractCode(item.title + "\n" + item.body) else null
 
+/** Copies a login code to the clipboard; Android 13+ shows its own "copied" message. */
+private fun copyCodeText(context: android.content.Context, code: String) {
+    val cm = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
+    val clip = android.content.ClipData.newPlainText("code", code)
+    clip.description.extras = android.os.PersistableBundle().apply {
+        putBoolean(if (android.os.Build.VERSION.SDK_INT >= 33) android.content.ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE", true)
+    }
+    cm.setPrimaryClip(clip)
+    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, t("کد کپی شد"), android.widget.Toast.LENGTH_SHORT).show()
+}
+
 /** Small "copy code" pill shown right on the list row of a code message. */
 @Composable
 private fun CopyCodeChip(item: Item, modifier: Modifier = Modifier) {
     val code = remember(item.id) { codeOf(item) } ?: return
     val context = LocalContext.current
     Box(modifier) {
-        GlassChip(t("کپی ") + fa(code), selected = true, color = Category.OTP.tint, icon = Icons.Rounded.ContentCopy, onClick = { CodeNotifier.copy(context, code) })
+        GlassChip(t("کپی ") + fa(code), selected = true, color = Category.OTP.tint, icon = Icons.Rounded.ContentCopy, onClick = { copyCodeText(context, code) })
     }
 }
 
