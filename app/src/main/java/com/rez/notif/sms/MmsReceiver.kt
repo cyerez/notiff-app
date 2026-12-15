@@ -23,7 +23,7 @@ class MmsReceiver : BroadcastReceiver() {
         Thread {
             try {
                 NotifApp.repo(context).addSms(raw)
-                SmsNotifier.show(context, raw.address, raw.body, stay = true)
+                SmsNotifier.show(context, raw.address, raw.body)
             } finally {
                 pending.finish()
             }

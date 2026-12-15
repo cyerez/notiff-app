@@ -165,6 +165,11 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
 
     suspend fun relabelOthersNow(): Int = withContext(Dispatchers.IO) { relabelOthers() }
 
+    /** Midnight (local time) of today, in millis. */
+    fun dayStart(): Long = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
     /** A chosen person's message is never an ad. */
     private fun vipSafe(r: Classifier.Result, vip: VipPerson?): Classifier.Result =
         if (vip != null && r.category == Category.ADS) r.copy(category = Category.PERSONAL) else r
