@@ -54,6 +54,7 @@ import com.rez.notif.i18n.t
 import com.rez.notif.ui.Navigator
 import com.rez.notif.ui.Screen
 import com.rez.notif.ui.components.BankBadge
+import com.rez.notif.ui.components.subhead
 import com.rez.notif.ui.components.BankNameDialog
 import com.rez.notif.ui.components.softShadow
 import com.rez.notif.ui.components.fa
@@ -71,9 +72,9 @@ import com.rez.notif.ui.theme.LocalGlass
 @Composable
 fun HomeTopRow() {
     val g = LocalGlass.current
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
-        Image(painterResource(R.drawable.cow_cut), null, Modifier.size(38.dp))
-        Spacer(Modifier.width(10.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Image(painterResource(R.drawable.cow_cut), null, Modifier.size(34.dp))
+        Spacer(Modifier.width(8.dp))
         Text(t("شاخ گاو"), color = g.text, fontFamily = Lalezar, fontSize = 22.sp)
         Spacer(Modifier.weight(1f))
         com.rez.notif.ui.components.HelpButton(t("شاخ گاو"))
@@ -95,40 +96,32 @@ fun MidnightHeader(v: Repository.HomeView?, jokes: Boolean) {
 @Composable
 fun HeroCard(v: Repository.HomeView?, jokes: Boolean, modifier: Modifier = Modifier) {
     val g = LocalGlass.current
-    run {
-        Column(
-            modifier.fillMaxWidth()
-                .softShadow(RoundedCornerShape(30.dp), g.accent.copy(alpha = 0.55f), blur = 30.dp, offsetY = 12.dp)
-                .clip(RoundedCornerShape(30.dp))
-                .background(Brush.linearGradient(listOf(lerpTo(g.accent, Color.White, 0.18f), g.accent, lerpTo(g.accent, Color(0xFF0B1230), 0.45f))))
-                // glossy light on the upper half, like the reference
-                .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.55f to Color.Transparent))
-                .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.3f))), RoundedCornerShape(30.dp))
-                .padding(vertical = 18.dp, horizontal = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                t("موجودی همه‌ی حساب‌ها"), style = MaterialTheme.typography.labelMedium, color = Color.White,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f))
-                    .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 5.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-            if (v == null) { Spacer(Modifier.height(60.dp)); return@Column }
-            Row(verticalAlignment = Alignment.Bottom) {
-                RollingToman(v.total, Color.White)
-                Spacer(Modifier.width(6.dp))
-                Text(t("تومان"), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(bottom = 10.dp))
-            }
-            v.left?.let { l ->
-                Text(
-                    if (l.perDay > 0) t("تا آخر ماه روزی ") + shortToman(l.perDay * 10) + t(" می‌تونی خرج کنی")
-                    else t("این ماه از برنامه‌ت بیشتر خرج شده"),
-                    style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f),
-                )
-            }
-            JokePill(v, jokes, onBlue = true)
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        modifier.fillMaxWidth()
+            .softShadow(shape, Color.Black.copy(alpha = if (g.isDark) 0.45f else 0.12f), blur = 14.dp, offsetY = 6.dp)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(g.accent, lerpTo(g.accent, Color(0xFF0B1230), 0.42f))))
+            .padding(vertical = 20.dp, horizontal = 20.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(t("موجودی همه‌ی حساب‌ها"), style = MaterialTheme.typography.subhead(), color = Color.White.copy(alpha = 0.78f))
+        Spacer(Modifier.height(4.dp))
+        if (v == null) { Spacer(Modifier.height(60.dp)); return@Column }
+        Row(verticalAlignment = Alignment.Bottom) {
+            RollingToman(v.total, Color.White)
+            Spacer(Modifier.width(6.dp))
+            Text(t("تومان"), style = MaterialTheme.typography.subhead(), color = Color.White.copy(alpha = 0.72f), modifier = Modifier.padding(bottom = 10.dp))
         }
+        v.left?.let { l ->
+            Spacer(Modifier.height(2.dp))
+            Text(
+                if (l.perDay > 0) t("تا آخر ماه روزی ") + shortToman(l.perDay * 10) + t(" می‌تونی خرج کنی")
+                else t("این ماه از برنامه‌ت بیشتر خرج شده"),
+                style = MaterialTheme.typography.subhead(), color = Color.White.copy(alpha = 0.86f),
+            )
+        }
+        JokePill(v, jokes, onBlue = true)
     }
 }
 

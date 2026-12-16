@@ -47,6 +47,8 @@ import com.rez.notif.ui.Navigator
 import com.rez.notif.ui.Screen
 import com.rez.notif.ui.components.pressable
 import com.rez.notif.ui.components.GlassCard
+import com.rez.notif.ui.components.InsetGroup
+import com.rez.notif.ui.components.RowDivider
 import com.rez.notif.ui.components.GlassChip
 import com.rez.notif.ui.components.GlassTopBar
 import com.rez.notif.ui.components.SectionTitle
@@ -272,30 +274,48 @@ fun LedgerScreen(nav: Navigator, embedded: Boolean = false) {
                 }
             }
             if (v.entries.isEmpty()) item { EmptyCow(t("این ماه هنوز پیامک بانکی یا خرج دستی نداری."), calmMotion(), Modifier.padding(16.dp)) }
-            v.entries.forEach { e ->
-                item(key = "e" + e.id) {
-                    GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), onClick = { picking = e }, contentPadding = 10.dp) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    catLabel(e.category) + (partyLabel(e.party).takeIf { it.isNotEmpty() }?.let { "  ·  $it" } ?: ""),
-                                    style = MaterialTheme.typography.titleSmall, color = if (e.category == null && e.out > 0) SpendColor else g.text, maxLines = 1,
-                                )
-                                Text(
-                                    accountLabel(e.account) + "  ·  " + shortTime(e.time) + (if (e.manual) t("  ·  دستی") else ""),
-                                    style = MaterialTheme.typography.bodySmall, color = g.textDim, maxLines = 1,
-                                )
+            val todayEpoch = java.time.LocalDate.now().toEpochDay()
+            v.entries.groupBy { java.time.Instant.ofEpochMilli(it.time).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() }
+                .forEach { (day, list) ->
+                    item(key = "d" + day) {
+                        Text(
+                            dayLabel(day, todayEpoch),
+                            style = MaterialTheme.typography.labelMedium, color = g.textDim,
+                            modifier = Modifier.padding(start = 36.dp, top = 12.dp, bottom = 2.dp),
+                        )
+                    }
+                    item(key = "g" + day) {
+                        InsetGroup {
+                            list.forEachIndexed { idx, e ->
+                                if (idx > 0) RowDivider(start = 62.dp)
+                                val inn = e.inn > 0
+                                Row(
+                                    Modifier.fillMaxWidth().pressable { picking = e }.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    com.rez.notif.ui.components.BankBadge(e.account, 34.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            catLabel(e.category) + (partyLabel(e.party).takeIf { it.isNotEmpty() }?.let { "  ·  $it" } ?: ""),
+                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                            color = if (e.category == null && e.out > 0) SpendColor else g.text, maxLines = 1,
+                                        )
+                                        Text(
+                                            accountLabel(e.account) + "  ·  " + shortTime(e.time) + (if (e.manual) t("  ·  دستی") else ""),
+                                            style = MaterialTheme.typography.bodySmall, color = g.textDim, maxLines = 1,
+                                        )
+                                    }
+                                    Text(
+                                        (if (inn) "+" else "−") + toman(if (inn) e.inn else e.out),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (!e.counted) g.textDim else if (inn) GoodColor else SpendColor,
+                                    )
+                                }
                             }
-                            val inn = e.inn > 0
-                            Text(
-                                (if (inn) "+" else "−") + toman(if (inn) e.inn else e.out),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (!e.counted) g.textDim else if (inn) GoodColor else SpendColor,
-                            )
                         }
                     }
                 }
-            }
 
             // My cards
             item {
@@ -365,19 +385,34 @@ fun LedgerScreen(nav: Navigator, embedded: Boolean = false) {
     }
 }
 
+/** "امروز · ۲۴ آذر" / "دیروز · …" / "جمعه · …" for the day headers of the transaction list. */
+private fun dayLabel(epochDay: Long, today: Long): String {
+    val d = com.rez.notif.classify.Jalali.ofEpochDay(epochDay)
+    val dm = fa(d.d.toString()) + " " + t(com.rez.notif.classify.Jalali.MONTHS[d.m - 1])
+    return when (epochDay) {
+        today -> t("امروز") + "  ·  " + dm
+        today - 1 -> t("دیروز") + "  ·  " + dm
+        else -> t(com.rez.notif.classify.Jalali.WEEK[com.rez.notif.classify.Jalali.weekday(epochDay)]) + "  ·  " + dm
+    }
+}
+
 @Composable
 private fun LedgerSummary(s: Ledger.Summary) {
     val g = LocalGlass.current
     val left = s.inn - s.out
-    GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), glow = if (left >= 0) GoodColor else SpendColor, contentPadding = 14.dp) {
-        Row {
-            Figure(t("خرج"), s.out, SpendColor, Modifier.weight(1f))
-            Figure(t("واریز"), s.inn, GoodColor, Modifier.weight(1f))
-            Figure(if (left >= 0) t("اضافه") else t("کسری"), kotlin.math.abs(left), if (left >= 0) GoodColor else SpendColor, Modifier.weight(1f))
+    InsetGroup(Modifier.padding(top = 4.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Figure(t("خرج"), s.out, g.text, Modifier.weight(1f))
+            Figure(t("واریز"), s.inn, g.moneyIn, Modifier.weight(1f))
+            Figure(if (left >= 0) t("اضافه") else t("کسری"), kotlin.math.abs(left), if (left >= 0) g.moneyIn else g.moneyOut, Modifier.weight(1f))
         }
         if (s.own > 0) {
-            Spacer(Modifier.height(6.dp))
-            Text(toman(s.own) + t(" بین کارت‌های خودت جابه‌جا شده و حساب نشده."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
+            RowDivider(start = 0.dp)
+            Text(
+                toman(s.own) + t(" بین کارت‌های خودت جابه‌جا شده و حساب نشده."),
+                style = MaterialTheme.typography.bodySmall, color = g.textDim,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
         }
     }
 }
@@ -386,8 +421,12 @@ private fun LedgerSummary(s: Ledger.Summary) {
 private fun Figure(label: String, rial: Long, color: Color, modifier: Modifier) {
     val g = LocalGlass.current
     Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = g.textDim)
-        Text(fa(String.format(java.util.Locale.US, "%,d", rial / 10)), color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = g.textDim)
+        Text(
+            fa(String.format(java.util.Locale.US, "%,d", rial / 10)),
+            color = color, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            modifier = Modifier.padding(top = 2.dp),
+        )
         Text(t("تومان"), style = MaterialTheme.typography.labelSmall, color = g.textDim)
     }
 }

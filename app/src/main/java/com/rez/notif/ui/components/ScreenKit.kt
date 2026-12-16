@@ -52,27 +52,24 @@ fun ScreenHero(
 ) {
     val g = LocalGlass.current
     val c = color ?: g.accent
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(26.dp)
     Box(
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-            .softShadow(shape, c.copy(alpha = 0.45f), blur = 24.dp, offsetY = 10.dp)
+            .softShadow(shape, g.shadow, blur = 12.dp, offsetY = 4.dp)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(mixK(c, Color.White, 0.18f), c, mixK(c, Color(0xFF0B1230), 0.45f))))
-            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.2f), 0.55f to Color.Transparent))
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.25f))), shape),
+            .background(Brush.verticalGradient(listOf(mixK(c, Color.White, 0.08f), mixK(c, Color(0xFF0B1230), 0.35f))))
+            .border(0.6.dp, Color.White.copy(alpha = 0.18f), shape),
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.align(Alignment.BottomStart).offset(x = (-14).dp, y = 22.dp).size(130.dp).rotate(-12f).alpha(0.13f))
-        Column(Modifier.fillMaxWidth().padding(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.2f))
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(15.dp)),
+                    Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center,
-                ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp)) }
+                ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+                    Text(subtitle, style = MaterialTheme.typography.subhead(), color = Color.White.copy(alpha = 0.78f))
                 }
             }
             if (stats.isNotEmpty()) {
@@ -80,8 +77,7 @@ fun ScreenHero(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     stats.forEach { s ->
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.14f))
-                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             Text(s.label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f), maxLines = 1)
                             Text(s.value, style = MaterialTheme.typography.titleSmall, color = s.color ?: Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -97,8 +93,7 @@ fun ScreenHero(
 @Composable
 fun IconTile(icon: ImageVector, color: Color, size: androidx.compose.ui.unit.Dp = 40.dp) {
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(size / 3))
-            .background(Brush.linearGradient(listOf(color, mixK(color, Color.Black, 0.2f)))),
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(color),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.55f)) }
+    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.56f)) }
 }

@@ -55,6 +55,7 @@ import com.rez.notif.ui.Screen
 import com.rez.notif.ui.components.BankBadge
 import com.rez.notif.ui.components.softShadow
 import com.rez.notif.ui.components.GlassCard
+import com.rez.notif.ui.components.RowDivider
 import com.rez.notif.ui.components.bankLabel
 import com.rez.notif.ui.components.BankNameDialog
 import com.rez.notif.ui.components.bankUnknown
@@ -290,7 +291,7 @@ fun MoneyHomeScreen(nav: Navigator) {
             item(key = "next7t") { Box(Modifier.animateItem().appear(i5, quiet())) { SectionTitle(t("۷ روز آینده")) } }
             item(key = "next7") {
                 GlassCard(Modifier.animateItem().appear(i5 + 1, quiet()).fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp, onClick = { nav.go(Screen.Calendar()) }) {
-                    v.next7.take(6).forEach { u -> UpcomingRow(u) }
+                    v.next7.take(6).forEachIndexed { i, u -> if (i > 0) RowDivider(start = 18.dp); UpcomingRow(u) }
                 }
             }
         }
@@ -306,7 +307,7 @@ fun MoneyHomeScreen(nav: Navigator) {
             )
         } else item(key = "today") {
             GlassCard(Modifier.animateItem().appear(i6 + 1, quiet()).fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp, onClick = { nav.go(Screen.Ledger) }) {
-                v.today.take(8).forEach { e -> TxRow(e) }
+                v.today.take(8).forEachIndexed { i, e -> if (i > 0) RowDivider(start = 46.dp); TxRow(e) }
             }
         }
     }
@@ -440,14 +441,14 @@ private fun UpcomingRow(u: Repository.Upcoming) {
         "cheque_out" -> t("چک به ") + u.title
         else -> u.title
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(if (incoming) g.moneyIn else g.accent2, CircleShape))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = g.text, maxLines = 1)
-            Text(shortTime(u.due), style = MaterialTheme.typography.labelSmall, color = g.textDim)
+            Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = g.text, maxLines = 1)
+            Text(shortTime(u.due), style = MaterialTheme.typography.bodySmall, color = g.textDim)
         }
-        if (u.toman > 0) Text(shortToman(u.toman * 10), style = MaterialTheme.typography.labelLarge, color = if (incoming) g.moneyIn else g.moneyOut)
+        if (u.toman > 0) Text(shortToman(u.toman * 10), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = if (incoming) g.moneyIn else g.moneyOut)
     }
 }
 
@@ -460,16 +461,16 @@ private fun TxRow(e: Ledger.Entry) {
         else -> g.moneyOut
     }
     val amount = if (e.inn > 0 && e.out == 0L) "+" + shortToman(e.inn) else "−" + shortToman(e.out)
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        BankBadge(e.account, 28.dp)
-        Spacer(Modifier.width(10.dp))
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        BankBadge(e.account, 34.dp)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 when (e.category) { null, "" -> t("بی‌دسته"); Ledger.OWN -> t("به خودم"); Ledger.IGNORE -> t("نادیده"); else -> t(e.category) },
-                style = MaterialTheme.typography.bodyMedium, color = g.text, maxLines = 1,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = g.text, maxLines = 1,
             )
-            Text(bankLabel(e.account) + "  ·  " + shortTime(e.time), style = MaterialTheme.typography.labelSmall, color = g.textDim)
+            Text(bankLabel(e.account) + "  ·  " + shortTime(e.time), style = MaterialTheme.typography.bodySmall, color = g.textDim, maxLines = 1)
         }
-        Text(amount, style = MaterialTheme.typography.labelLarge, color = color)
+        Text(amount, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = color)
     }
 }

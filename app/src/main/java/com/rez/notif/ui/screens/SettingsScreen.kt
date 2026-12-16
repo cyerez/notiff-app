@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Backup
@@ -63,6 +64,10 @@ import com.rez.notif.security.AppLock
 import com.rez.notif.ui.Navigator
 import com.rez.notif.ui.Screen
 import com.rez.notif.ui.components.GlassButton
+import com.rez.notif.ui.components.SwitchRow
+import com.rez.notif.ui.components.SettingsRow
+import com.rez.notif.ui.components.RowDivider
+import com.rez.notif.ui.components.InsetGroup
 import com.rez.notif.ui.components.GlassCard
 import com.rez.notif.ui.components.GlassChip
 import com.rez.notif.ui.components.GlassTopBar
@@ -272,40 +277,43 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
     Column {
         val open = groups.firstOrNull { it.id == page }
         if (open == null) {
-            // As a bottom tab there is no back arrow, and the list leaves room for the bar.
-            GlassTopBar(title = t("تنظیمات"), onBack = if (embedded) null else nav::back)
             LazyColumn(
-                contentPadding = PaddingValues(top = 4.dp, bottom = if (embedded) 130.dp else 60.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = if (embedded) 120.dp else 40.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item { SettingsHeader(version) }
                 item {
-                    // Pro: one golden row on top.
-                    GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), contentPadding = 6.dp, onClick = { nav.go(Screen.Pro) }) {
-                        Row(Modifier.padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(40.dp).background(Brush.linearGradient(listOf(Color(0xFFF2A93B), Color(0xFFE0604E))), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) { Text("★", color = Color.White, style = MaterialTheme.typography.titleMedium) }
-                            Spacer(Modifier.size(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(t("شاخ گاو حرفه‌ای"), style = MaterialTheme.typography.titleSmall, color = g.text)
-                                Text(
-                                    if (com.rez.notif.data.ProStore.isPro) t("فعاله، ممنون از حمایتت!") else t("تم‌های ویژه، پشتیبان خودکار، اشتراک با پارتنر"),
-                                    style = MaterialTheme.typography.bodySmall, color = g.textDim, maxLines = 1,
-                                )
-                            }
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = g.textDim)
-                        }
+                    if (embedded) com.rez.notif.ui.components.PageTitle(t("تنظیمات")) {
+                        com.rez.notif.ui.components.HelpButton(t("تنظیمات"))
+                    } else {
+                        GlassTopBar(title = t("تنظیمات"), onBack = nav::back)
+                    }
+                }
+                // Pro: the first card, like the Apple ID row at the top of iOS Settings.
+                item {
+                    InsetGroup {
+                        SettingsRow(
+                            t("شاخ گاو حرفه‌ای"),
+                            icon = Icons.Rounded.Star,
+                            tint = Color(0xFFF2A93B),
+                            subtitle = if (com.rez.notif.data.ProStore.isPro) t("فعاله، ممنون از حمایتت!") else t("تم‌های ویژه، پشتیبان خودکار، اشتراک با پارتنر"),
+                            onClick = { nav.go(Screen.Pro) },
+                        )
                     }
                 }
                 item { GroupList(groups.subList(0, 3)) { page = it } }
                 item { GroupList(groups.subList(3, 6)) { page = it } }
                 item { GroupList(groups.subList(6, groups.size)) { page = it } }
+                item {
+                    Text(
+                        t("شاخ گاو · نسخه ") + fa(version),
+                        style = MaterialTheme.typography.bodySmall, color = g.textDim,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
             }
         } else {
             GlassTopBar(title = open.title, subtitle = open.summary, onBack = { page = null })
-            LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = if (embedded) 130.dp else 60.dp)) {
+            LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = if (embedded) 120.dp else 40.dp)) {
                 item { open.content() }
             }
         }
@@ -327,74 +335,20 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
     }
 }
 
-/** Top of settings: the cow, the name and the version. */
-@Composable
-private fun SettingsHeader(version: String) {
-    val g = LocalGlass.current
-    GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), contentPadding = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(com.rez.notif.R.drawable.cow_cut), null, Modifier.size(58.dp),
-            )
-            Spacer(Modifier.size(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(t("شاخ گاو"), color = g.accent, fontFamily = com.rez.notif.ui.theme.Lalezar, fontSize = androidx.compose.ui.unit.TextUnit(26f, androidx.compose.ui.unit.TextUnitType.Sp))
-                Text(t("نسخه ") + fa(version), style = MaterialTheme.typography.labelMedium, color = g.textDim)
-                Text(t("همه چیز فقط روی همین گوشی"), style = MaterialTheme.typography.labelSmall, color = g.textDim)
-            }
-        }
-    }
-}
-
-/** A group of settings rows on one card, with thin lines between them (like a modern settings app). */
+/** A group of settings rows in one inset card, separated by hairlines (iOS grouped list). */
 @Composable
 private fun GroupList(items: List<SettingsGroup>, onPick: (String) -> Unit) {
-    val g = LocalGlass.current
-    GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), contentPadding = 6.dp) {
+    InsetGroup {
         items.forEachIndexed { i, gr ->
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                    .clickable { onPick(gr.id) }
-                    .padding(horizontal = 10.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(40.dp).background(
-                        Brush.linearGradient(listOf(gr.color, gr.color.copy(alpha = 0.75f))),
-                        androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                    ),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(gr.icon, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
-                Spacer(Modifier.size(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(gr.title, style = MaterialTheme.typography.titleSmall, color = g.text)
-                    Text(gr.summary, style = MaterialTheme.typography.bodySmall, color = g.textDim, maxLines = 1)
-                }
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = g.textDim)
-            }
-            if (i < items.lastIndex) Box(
-                Modifier.padding(start = 62.dp, end = 10.dp).fillMaxWidth().height(1.dp).background(g.textDim.copy(alpha = 0.15f)),
-            )
+            SettingsRow(gr.title, icon = gr.icon, tint = gr.color, value = gr.summary, onClick = { onPick(gr.id) })
+            if (i < items.lastIndex) RowDivider()
         }
     }
 }
 
 @Composable
 private fun ToggleRow(title: String, hint: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    val g = LocalGlass.current
-    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = g.text)
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = g.textDim)
-        }
-        Spacer(Modifier.size(8.dp))
-        Switch(
-            checked = value,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = g.accent, checkedThumbColor = Color.White),
-        )
-    }
+    SwitchRow(title, hint, value, onChange)
 }
 
 @Composable

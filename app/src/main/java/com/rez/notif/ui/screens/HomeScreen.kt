@@ -176,39 +176,31 @@ private fun outlined(tb: HomeTab): androidx.compose.ui.graphics.vector.ImageVect
 @Composable
 private fun BottomTabs(tabs: List<HomeTab>, current: HomeTab, onPick: (HomeTab) -> Unit, modifier: Modifier) {
     val g = LocalGlass.current
-    // Solid, not glass: list rows scroll behind it and must not show through.
-    val barShape = styledShape(RoundedCornerShape(28.dp))
-    Row(
-        modifier
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-            .fillMaxWidth()
-            .softShadow(barShape, g.shadow.copy(alpha = 0.35f), 14.dp)
-            .background(MaterialTheme.colorScheme.surface, barShape)
-            .border(1.dp, g.edge.copy(alpha = if (g.isDark) 0.5f else 0.9f), barShape)
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        // Minimal: thin outlined icons; the current tab gets a soft pill and its name.
-        tabs.forEach { tb ->
-            val on = tb == current
-            Column(
-                Modifier.weight(1f).pressable({ onPick(tb) }).padding(vertical = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier
-                        .background(if (on) g.accent.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(50))
-                        .padding(horizontal = 14.dp, vertical = 4.dp),
+    // iOS-style tab bar: docked to the bottom, a solid material, a hairline on top, 24dp icons above 11sp labels.
+    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(g.textDim.copy(alpha = 0.28f)))
+        Row(
+            Modifier.navigationBarsPadding().fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            tabs.forEach { tb ->
+                val on = tb == current
+                Column(
+                    Modifier.weight(1f).pressable({ onPick(tb) }).padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(if (on) tb.icon else outlined(tb), null, tint = if (on) g.accent else g.textDim, modifier = Modifier.size(22.dp))
+                    Icon(
+                        if (on) tb.icon else outlined(tb), null,
+                        tint = if (on) g.accent else g.textDim, modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        t(tb.label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (on) g.accent else g.textDim,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    )
                 }
-                Text(
-                    t(tb.label),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (on) g.accent else g.textDim,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                )
             }
         }
     }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,7 +64,7 @@ import com.rez.notif.ui.theme.drawBackdrop
 import com.rez.notif.ui.theme.peachMountains
 import com.rez.notif.ui.theme.soft
 
-val GlassShape = RoundedCornerShape(28.dp)
+val GlassShape = RoundedCornerShape(22.dp)
 val PillShape = RoundedCornerShape(50)
 
 /**
@@ -157,12 +158,12 @@ fun Modifier.glassSurface(shape: Shape = GlassShape, glow: Color? = null, elevat
             .softShadow(sh, color = Color.Black, blur = 1.dp, offsetY = 4.dp)
             .background(fill, sh)
             .border(2.5.dp, glow ?: g.edge, sh)
-        // Glassmorphism: deep soft shadow, see-through fill with a diagonal shine, an edge lit from the top-left.
+        // Apple-like card: one solid translucent material, a very soft shadow, a 1px hairline edge and a faint top light.
         Frame.MORPH -> this
-            .softShadow(sh, color = glow?.copy(alpha = 0.45f) ?: if (g.isDark) Color(0xFF02061A).copy(alpha = 0.6f) else Color(0xFF1E3A8A).copy(alpha = 0.16f), blur = elevation * 1.6f, offsetY = elevation / 2)
+            .softShadow(sh, color = glow?.copy(alpha = 0.28f) ?: g.shadow, blur = elevation, offsetY = elevation / 3)
             .background(fill, sh)
-            .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f), Color.Transparent)), sh)
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.06f), Color(0xFF6FA0FF).copy(alpha = 0.35f))), sh)
+            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (g.isDark) 0.05f else 0.0f), 0.35f to Color.Transparent), sh)
+            .border(0.6.dp, if (glow != null) glow.copy(alpha = 0.45f) else g.edge, sh)
         // Cartoon: clean paper, dark ink outline, a small offset shadow.
         Frame.CARTOON -> this
             .softShadow(sh, color = g.shadow, blur = 2.dp, offsetY = 3.dp)
@@ -195,7 +196,7 @@ fun GlassCard(
     glow: Color? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    contentPadding: Dp = 18.dp,
+    contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Press effect first, so the whole glass panel squeezes together.
@@ -233,16 +234,14 @@ fun NeonNumber(value: String, neon: Color, size: Dp = 64.dp, modifier: Modifier 
 fun NeonIcon(icon: ImageVector, neon: Color, size: Dp = 44.dp, modifier: Modifier = Modifier) {
     val g = LocalGlass.current
     val color = g.soft(neon)
-    val sh = styledShape(CircleShape)
+    val sh = styledShape(RoundedCornerShape(size * 0.28f))
     Box(
         modifier
             .size(size)
-            .softShadow(sh, color.copy(alpha = 0.55f * g.glow), 10.dp, 2.dp)
-            .background(Brush.radialGradient(listOf(color, color.copy(alpha = 0.75f))), sh)
-            .border(1.dp, Color.White.copy(alpha = 0.5f), sh),
+            .background(color, sh),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = onColor(color), modifier = Modifier.size(size * 0.52f))
+        Icon(icon, contentDescription = null, tint = onColor(color), modifier = Modifier.size(size * 0.54f))
     }
 }
 
@@ -264,7 +263,7 @@ fun Badge(count: Int, neon: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** Pill button with glow; filled when primary. */
+/** iOS-style button: a solid accent capsule when [primary], a softly tinted one otherwise. */
 @Composable
 fun GlassButton(
     text: String,
@@ -277,32 +276,26 @@ fun GlassButton(
     val g = LocalGlass.current
     val sh = styledShape(PillShape)
     val base = if (primary) {
-        Modifier
-            .softShadow(sh, g.accent.copy(alpha = 0.55f * g.glow), 14.dp, 3.dp)
-            .background(
-                if (g.frame == Frame.ROUND) Brush.horizontalGradient(listOf(g.accent, g.accent2.copy(alpha = 0.9f)))
-                else Brush.horizontalGradient(listOf(g.accent, g.accent)),
-                sh,
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.4f), sh)
+        Modifier.background(g.accent, sh)
     } else {
-        Modifier.glassSurface(PillShape, elevation = 8.dp)
+        Modifier.background(g.accent.copy(alpha = if (g.isDark) 0.20f else 0.12f), sh)
     }
     Row(
         modifier
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .defaultMinSize(minHeight = 48.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .then(base)
             .then(if (enabled) Modifier.pressable(onClick) else Modifier)
-            .padding(horizontal = 22.dp, vertical = 13.dp),
+            .padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        val color = if (primary) onColor(g.accent) else g.text
+        val color = if (primary) onColor(g.accent) else g.accent
         if (icon != null) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
-            Box(Modifier.size(8.dp))
+            Icon(icon, null, tint = color, modifier = Modifier.size(19.dp))
+            Box(Modifier.size(7.dp))
         }
-        Text(text, color = color, style = MaterialTheme.typography.labelLarge)
+        Text(text, color = color, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = androidx.compose.ui.unit.TextUnit(15.5f, androidx.compose.ui.unit.TextUnitType.Sp)))
     }
 }
 
@@ -331,7 +324,7 @@ fun NeonRing(progress: Float?, modifier: Modifier = Modifier, size: Dp = 180.dp,
     }
 }
 
-/** Glass top bar with a title and action icons. */
+/** iOS-style navigation bar: no box, a tinted back button, a 17sp semibold title and tinted actions. */
 @Composable
 fun GlassTopBar(
     title: String,
@@ -341,23 +334,19 @@ fun GlassTopBar(
 ) {
     val g = LocalGlass.current
     Row(
-        Modifier
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-            .glassSurface(RoundedCornerShape(22.dp), elevation = 8.dp)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).defaultMinSize(minHeight = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconBubble(Icons.AutoMirrored.Rounded.ArrowBack, onBack)
-            Box(Modifier.size(6.dp))
+            IconBubble(Icons.AutoMirrored.Rounded.ArrowBack, onBack, tint = g.accent)
         }
-        Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = g.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = g.text, fontWeight = FontWeight.Bold)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = g.textDim)
         }
         actions()
         // The page guide ("!"), when this page has one.
-        if (Help.forTitle(title) != null) { Box(Modifier.size(6.dp)); HelpButton(title) }
+        if (Help.forTitle(title) != null) { HelpButton(title) }
     }
 }
 
@@ -366,51 +355,46 @@ fun IconBubble(icon: ImageVector, onClick: () -> Unit, tint: Color? = null) {
     val g = LocalGlass.current
     Box(
         Modifier
-            .size(42.dp)
-            .glassSurface(CircleShape, elevation = 4.dp)
+            .size(HIG.touch)
             .pressable(onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, tint = tint ?: g.text, modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = tint ?: g.accent, modifier = Modifier.size(22.dp))
     }
 }
 
+/** iOS grouped section header: a small secondary label above a group (no colored bar, no box). */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, color: Color? = null, trailing: @Composable () -> Unit = {}) {
     val g = LocalGlass.current
     val c = color ?: g.accent
-    Row(modifier.padding(start = 20.dp, end = 22.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // A colored mark (or icon) before every section title.
-        if (icon != null) { IconTile(icon, c, 30.dp); Spacer(Modifier.size(10.dp)) }
-        else { Box(Modifier.size(width = 5.dp, height = 20.dp).background(Brush.verticalGradient(listOf(c, c.copy(alpha = 0.4f))), RoundedCornerShape(3.dp))); Spacer(Modifier.size(10.dp)) }
-        Text(text, style = MaterialTheme.typography.titleMedium, color = g.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
+    Row(modifier.padding(start = HIG.gutter + 16.dp, end = HIG.gutter + 4.dp, top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) { IconTile(icon, c, 22.dp); Spacer(Modifier.size(8.dp)) }
+        Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium), color = g.textDim, modifier = Modifier.weight(1f))
         trailing()
     }
 }
 
-/** Glass chip that glows when selected. */
+/** iOS-style filter chip: solid accent when selected, a quiet neutral fill otherwise. */
 @Composable
 fun GlassChip(text: String, selected: Boolean, onClick: () -> Unit, color: Color? = null, icon: ImageVector? = null) {
     val g = LocalGlass.current
     val c = g.soft(color ?: g.accent)
     val sh = styledShape(PillShape)
     val m = if (selected) {
-        Modifier
-            .softShadow(sh, c.copy(alpha = 0.5f * g.glow), 8.dp)
-            .background(c.copy(alpha = 0.9f), sh)
-            .border(1.dp, Color.White.copy(alpha = 0.45f), sh)
+        Modifier.background(c, sh)
     } else {
-        Modifier.glassSurface(PillShape, elevation = 2.dp)
+        Modifier.background(g.text.copy(alpha = if (g.isDark) 0.10f else 0.06f), sh)
     }
     Row(
-        m.pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        m.pressable(onClick).defaultMinSize(minHeight = 36.dp).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = if (selected) onColor(c) else c, modifier = Modifier.size(16.dp))
+            Icon(icon, null, tint = if (selected) onColor(c) else g.textDim, modifier = Modifier.size(15.dp))
             Box(Modifier.size(6.dp))
         }
-        Text(text, color = if (selected) onColor(c) else g.text, style = MaterialTheme.typography.labelMedium)
+        Text(text, color = if (selected) onColor(c) else g.text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium))
     }
 }
 

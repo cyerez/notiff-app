@@ -94,30 +94,33 @@ private fun baseColors(dark: Boolean, settings: Settings): GlassColors = when (e
     AppStyle.MIDNIGHT -> midnightColors(dark, settings.animations)
 }
 
-/** Test style: deep blue night with soft blue light and see-through glass (dark), or pale blue day (light). */
+/**
+ * The default style, Apple-inspired: a near-black night (or a soft system gray day) with white / dark
+ * elevated cards, one blue accent, iOS-like greens and reds for money, and very calm background light.
+ */
 private fun midnightColors(dark: Boolean, animations: Boolean) = if (dark) GlassColors(
-    isDark = true, accent = Color(0xFF4C8DFF), accent2 = Color(0xFF6FD8FF),
-    bgTop = Color(0xFF0E1A4A), bgBottom = Color(0xFF050914),
-    blobs = listOf(Color(0xFF2F6BFF).copy(alpha = 0.6f), Color(0xFF1E3A8A).copy(alpha = 0.65f), Color(0xFF4C6FFF).copy(alpha = 0.4f)),
-    glassTop = Color(0xFF22336E).copy(alpha = 0.55f), glassBottom = Color(0xFF0E1636).copy(alpha = 0.7f),
-    edge = Color.White.copy(alpha = 0.38f),
-    text = Color(0xFFF2F5FF), textDim = Color(0xFF9FB0D9),
-    shadow = Color.Black.copy(alpha = 0.35f),
+    isDark = true, accent = Color(0xFF0A84FF), accent2 = Color(0xFF64D2FF),
+    bgTop = Color(0xFF0A0E1A), bgBottom = Color(0xFF05070C),
+    blobs = listOf(Color(0xFF0A84FF).copy(alpha = 0.22f), Color(0xFF1C3D8F).copy(alpha = 0.28f), Color(0xFF3D5AFE).copy(alpha = 0.14f)),
+    glassTop = Color(0xFF1C1C1E).copy(alpha = 0.88f), glassBottom = Color(0xFF1C1C1E).copy(alpha = 0.94f),
+    edge = Color.White.copy(alpha = 0.12f),
+    text = Color(0xFFF5F5F7), textDim = Color(0xFF98989F),
+    shadow = Color.Black.copy(alpha = 0.45f),
     animations = animations, style = AppStyle.MIDNIGHT,
-    glow = 0.25f, surface = Color(0xFF16224D), frame = Frame.MORPH,
-    moneyIn = Color(0xFF5BE49B), moneyOut = Color(0xFFFF7A6B), moneyOwn = Color(0xFF9FB0D9),
+    glow = 0.1f, surface = Color(0xFF1C1C1E), frame = Frame.MORPH,
+    moneyIn = Color(0xFF30D158), moneyOut = Color(0xFFFF453A), moneyOwn = Color(0xFF8E8E93),
 ) else GlassColors(
-    isDark = false, accent = Color(0xFF2F6BFF), accent2 = Color(0xFF1FA2D6),
-    // Day: a clear morning sky, frosted white glass.
-    bgTop = Color(0xFFEAF1FF), bgBottom = Color(0xFFC9D9FF),
-    blobs = listOf(Color(0xFF7FA8FF).copy(alpha = 0.55f), Color(0xFFB4CCFF).copy(alpha = 0.6f), Color(0xFFFFD9A0).copy(alpha = 0.35f)),
-    glassTop = Color.White.copy(alpha = 0.72f), glassBottom = Color.White.copy(alpha = 0.55f),
-    edge = Color.White,
-    text = Color(0xFF0E1A4A), textDim = Color(0xFF5B6A93),
-    shadow = Color(0xFF1E3A8A).copy(alpha = 0.12f),
+    isDark = false, accent = Color(0xFF007AFF), accent2 = Color(0xFF32ADE6),
+    // Day: system grouped background (soft gray), white cards.
+    bgTop = Color(0xFFF2F2F7), bgBottom = Color(0xFFE9E9EF),
+    blobs = listOf(Color(0xFFB3C7FF).copy(alpha = 0.25f), Color(0xFFD7E1FF).copy(alpha = 0.25f), Color(0xFFFFE2B8).copy(alpha = 0.18f)),
+    glassTop = Color.White, glassBottom = Color.White,
+    edge = Color(0xFF000000).copy(alpha = 0.06f),
+    text = Color(0xFF1C1C1E), textDim = Color(0xFF6C6C70),
+    shadow = Color(0xFF000000).copy(alpha = 0.06f),
     animations = animations, style = AppStyle.MIDNIGHT,
-    glow = 0.15f, surface = Color(0xFFF4F7FF),
-    moneyIn = Color(0xFF1E9E5A), moneyOut = Color(0xFFE0504A), moneyOwn = Color(0xFF7A88AD),
+    glow = 0.06f, surface = Color(0xFFFFFFFF),
+    moneyIn = Color(0xFF248A3D), moneyOut = Color(0xFFD70015), moneyOwn = Color(0xFF8E8E93),
 )
 
 /** "شاخ گاو" default: calm and flat. Pistachio main color, saffron for buttons and the daily joke, pomegranate for spending. */
@@ -334,7 +337,8 @@ val Vazirmatn = FontFamily(
 
 private fun typography(): Typography {
     val base = Typography()
-    fun TextStyle.v() = copy(fontFamily = Vazirmatn)
+    // Tabular figures everywhere: amounts line up and do not jump while counting (like SF Pro's monospaced digits).
+    fun TextStyle.v() = copy(fontFamily = Vazirmatn, fontFeatureSettings = "tnum")
     return Typography(
         displayLarge = base.displayLarge.v(),
         displayMedium = base.displayMedium.v(),
@@ -347,7 +351,7 @@ private fun typography(): Typography {
         titleSmall = base.titleSmall.v().copy(fontWeight = FontWeight.Medium),
         bodyLarge = base.bodyLarge.v().copy(lineHeight = 26.sp),
         bodyMedium = base.bodyMedium.v().copy(lineHeight = 22.sp),
-        bodySmall = base.bodySmall.v(),
+        bodySmall = base.bodySmall.v().copy(lineHeight = 18.sp),
         labelLarge = base.labelLarge.v().copy(fontWeight = FontWeight.Bold),
         labelMedium = base.labelMedium.v(),
         labelSmall = base.labelSmall.v(),
