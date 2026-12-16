@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -290,7 +291,7 @@ fun LedgerScreen(nav: Navigator, embedded: Boolean = false) {
                                 if (idx > 0) RowDivider(start = 62.dp)
                                 val inn = e.inn > 0
                                 Row(
-                                    Modifier.fillMaxWidth().pressable { picking = e }.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    Modifier.fillMaxWidth().pressable(onClick = { picking = e }).padding(horizontal = 16.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     com.rez.notif.ui.components.BankBadge(e.account, 34.dp)
