@@ -101,6 +101,11 @@ class MainActivity : ComponentActivity() {
                 com.rez.notif.sms.ContactNames.refresh(this@MainActivity)
             }
             if (hasSmsPermission()) runCatching { repo.syncSms() }
+            // One time after the update: only bank and installment/bill SMS stay; the rest are hidden from this app.
+            if (!repo.prefs.current.smsPruned) runCatching {
+                repo.pruneNonMoneySms()
+                repo.prefs.update { it.copy(smsPruned = true) }
+            }
             runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.ensureLearner() } }
         }
     }

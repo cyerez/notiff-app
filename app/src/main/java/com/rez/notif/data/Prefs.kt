@@ -76,6 +76,10 @@ data class Settings(
     val ignoredBills: Set<String> = emptySet(),
     /** Hand-entered installments ticked as paid: "billId:yyyymm" (Persian month). */
     val paidBills: Set<String> = emptySet(),
+    /** Bills the user unticked as not paid this month ("billId:yyyymm"): the automatic match leaves them alone. */
+    val unpaidBills: Set<String> = emptySet(),
+    /** One-time cleanup ran: SMS stored before the app became a money manager are hidden. */
+    val smsPruned: Boolean = false,
 )
 
 /** When the fingerprint lock comes back after unlocking once. */
@@ -119,6 +123,8 @@ class Prefs(context: Context) {
         billDaysBefore = sp.getInt("billDaysBefore2", 3),
         ignoredBills = sp.getStringSet("ignoredBills", emptySet())?.toSet() ?: emptySet(),
         paidBills = sp.getStringSet("paidBills", emptySet())?.toSet() ?: emptySet(),
+        unpaidBills = sp.getStringSet("unpaidBills", emptySet())?.toSet() ?: emptySet(),
+        smsPruned = sp.getBoolean("smsPruned", false),
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -149,6 +155,8 @@ class Prefs(context: Context) {
             .putInt("billDaysBefore2", s.billDaysBefore)
             .putStringSet("ignoredBills", s.ignoredBills)
             .putStringSet("paidBills", s.paidBills)
+            .putStringSet("unpaidBills", s.unpaidBills)
+            .putBoolean("smsPruned", s.smsPruned)
             .apply()
         I18n.lang = s.language
         _state.value = s

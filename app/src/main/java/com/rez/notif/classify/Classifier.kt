@@ -40,6 +40,8 @@ object Classifier {
         if (isOtp(text)) return Category.OTP
         if (isBank(sender, text)) return Category.BANK
         if (isAd(sender, text)) return Category.ADS
+        // "بابت قسط ... برداشت شد", "قبض ... پرداخت شد": a bank payment for an installment or a bill.
+        if (Installments.isPayment(text)) return Category.BANK
         if (OPERATOR_WORDS.any { it in sender } || OPERATOR_WORDS.any { it in text } && OPERATOR_TEXT_HINTS.any { it in text }) {
             return Category.OPERATOR
         }

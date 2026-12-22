@@ -102,17 +102,14 @@ fun HeroCard(v: Repository.HomeView?, jokes: Boolean, modifier: Modifier = Modif
             .softShadow(shape, Color.Black.copy(alpha = if (g.isDark) 0.45f else 0.12f), blur = 14.dp, offsetY = 6.dp)
             .clip(shape)
             .background(Brush.verticalGradient(listOf(g.accent, lerpTo(g.accent, Color(0xFF0B1230), 0.42f))))
-            .padding(vertical = 20.dp, horizontal = 20.dp),
+            .padding(vertical = 14.dp, horizontal = 16.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         Text(t("موجودی همه‌ی حساب‌ها"), style = MaterialTheme.typography.subhead(), color = Color.White.copy(alpha = 0.78f))
         Spacer(Modifier.height(4.dp))
         if (v == null) { Spacer(Modifier.height(60.dp)); return@Column }
-        Row(verticalAlignment = Alignment.Bottom) {
-            RollingToman(v.total, Color.White)
-            Spacer(Modifier.width(6.dp))
-            Text(t("تومان"), style = MaterialTheme.typography.subhead(), color = Color.White.copy(alpha = 0.72f), modifier = Modifier.padding(bottom = 10.dp))
-        }
+        // The currency is part of the same line, so it never wraps letter by letter next to a long amount.
+        RollingToman(v.total, Color.White, suffix = t("تومان"), fontSize = 38.sp)
         v.left?.let { l ->
             Spacer(Modifier.height(2.dp))
             Text(

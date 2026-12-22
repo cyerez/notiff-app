@@ -1,6 +1,7 @@
 package com.rez.notif.classify
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -159,5 +160,21 @@ class LedgerTest {
             Ledger.Balance("Blu", 9_000_000, now - 3_600_000L),
         )
         assertEquals(21_000_000L, Ledger.freshTotal(b, now))
+    }
+
+    @Test fun installmentAndBillPaymentsAreSortedByThemselves() {
+        val e = Ledger.build(
+            listOf(
+                raw(1, 1000, "برداشت: 25,000,000 ریال\nبابت قسط شماره ۳ وام مسکن\nمانده: 100,000,000"),
+                raw(2, 2000, "پرداخت قبض برق به مبلغ 1,200,000 ریال از حساب شما انجام شد\nمانده: 98,800,000"),
+                raw(3, 3000, "پرداخت بیمه شخص ثالث 3,000,000 ریال از حساب شما کسر شد\nمانده: 95,800,000"),
+            ),
+            emptyMap(), emptyMap(), emptySet(),
+        )
+        assertEquals("قسط و وام", e.first { it.id == 1L }.category)
+        assertEquals("قبض آب و برق و گاز", e.first { it.id == 2L }.category)
+        assertFalse(e.first { it.id == 1L }.needsCategory)
+        // insurance is neither an installment nor a bill: the app still asks
+        assertNull(e.first { it.id == 3L }.category)
     }
 }

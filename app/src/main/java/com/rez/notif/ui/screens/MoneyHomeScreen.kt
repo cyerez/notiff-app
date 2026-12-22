@@ -41,7 +41,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rez.notif.NotifApp
@@ -105,9 +109,9 @@ fun calmMotion(): Boolean {
     }
 }
 
-/** The total turns like an odometer to its new value (under half a second). */
+/** The total turns like an odometer to its new value (under half a second). [suffix] (the currency) stays on the same line, small. */
 @Composable
-internal fun RollingToman(rial: Long, color: Color) {
+internal fun RollingToman(rial: Long, color: Color, suffix: String? = null, fontSize: TextUnit = 44.sp) {
     val calm = calmMotion()
     // Items fade in only when the screen opens, not every time they scroll back into view.
     val shownAt = remember { System.currentTimeMillis() }
@@ -122,9 +126,16 @@ internal fun RollingToman(rial: Long, color: Color) {
         if (!calm) anim.animateTo(1f, tween(450)) else anim.snapTo(1f)
     }
     val shown = from + ((to - from) * anim.value).toLong()
+    val number = fa(String.format(java.util.Locale.US, "%,d", shown / 10))
     Text(
-        fa(String.format(java.util.Locale.US, "%,d", shown / 10)),
-        fontSize = 44.sp, fontWeight = FontWeight.Black, color = color,
+        buildAnnotatedString {
+            append(number)
+            if (suffix != null) {
+                append(" ")
+                withStyle(SpanStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium)) { append(suffix) }
+            }
+        },
+        fontSize = fontSize, fontWeight = FontWeight.Black, color = color, maxLines = 1, softWrap = false,
     )
 }
 
@@ -207,7 +218,7 @@ fun MoneyHomeScreen(nav: Navigator) {
                     HomeTopRow()
                     // The main card and the bank cards are one deck, like playing cards; swipe to go through them.
                     val count = 1 + (v?.balances?.size ?: 0)
-                    CardDeck(count, height = 270.dp) { i ->
+                    CardDeck(count, height = 300.dp) { i ->
                         if (i == 0 || v == null) HeroCard(v, jokes = I18n.isFa, modifier = Modifier.fillMaxSize())
                         else {
                             val b = v.balances[i - 1]
@@ -245,8 +256,12 @@ fun MoneyHomeScreen(nav: Navigator) {
                         )
                         Text(bankLabel(e.account) + "  ·  " + shortTime(e.time), style = MaterialTheme.typography.bodySmall, color = g.textDim)
                         Spacer(Modifier.height(6.dp))
+                        // Most-used categories first, and always "قسط و وام" and "قبض" so a payment can be marked as one in a tap.
+                        val quick = (v.categories.take(3) + listOf(
+                            com.rez.notif.classify.Installments.CAT_INSTALLMENT, com.rez.notif.classify.Installments.CAT_BILL,
+                        )).distinct()
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            v.categories.take(4).forEach { c ->
+                            quick.forEach { c ->
                                 val k = "${e.id}|$c"
                                 Box(Modifier.onGloballyPositioned { chipAt[k] = it.boundsInWindow().center }) {
                                     GlassChip(t(c), false, { sort(e, c, k) })

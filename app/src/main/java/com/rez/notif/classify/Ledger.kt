@@ -177,19 +177,20 @@ object Ledger {
                 kind == Spending.Kind.INTERNAL -> OWN
                 partyCard != null && partyCard in own -> OWN
                 party.isNotEmpty() && learned[party] != null -> learned[party]
-                else -> defaultCategory(kind)
+                else -> defaultCategory(kind, r.text)
             }
             Entry(r.id, r.time, accounts.getValue(r.id), r.out, r.inn, r.balance, kind, party, category, r.text)
         }
     }
 
-    /** Categories that need no question. */
-    fun defaultCategory(kind: Spending.Kind): String? = when (kind) {
+    /** Categories that need no question. Installment and bill payments are sorted from their text. */
+    fun defaultCategory(kind: Spending.Kind, text: String = ""): String? = when (kind) {
         Spending.Kind.SALARY -> "حقوق"
         Spending.Kind.INTEREST, Spending.Kind.REFUND -> "سایر درآمد"
         Spending.Kind.TRANSFER_IN -> "واریزی"
         Spending.Kind.FEE -> "کارمزد بانک"
         Spending.Kind.ATM -> "برداشت نقدی"
+        Spending.Kind.BILL -> Installments.categoryFor(text) ?: if (Installments.isPayment(text)) Installments.CAT_INSTALLMENT else null
         Spending.Kind.INTERNAL -> OWN
         else -> null
     }

@@ -21,6 +21,7 @@ import com.rez.notif.classify.Planner
 import com.rez.notif.classify.Jalali
 import com.rez.notif.classify.Money
 import com.rez.notif.classify.Bills
+import com.rez.notif.classify.Installments
 import com.rez.notif.classify.Rule
 import com.rez.notif.classify.RuleAction
 import com.rez.notif.classify.Rules
@@ -173,8 +174,16 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
     private fun vipSafe(r: Classifier.Result, vip: VipPerson?): Classifier.Result =
         if (vip != null && r.category == Category.ADS) r.copy(category = Category.PERSONAL) else r
 
+    /**
+     * The app is a money manager: only bank messages (money movements, balances) and installment/bill messages
+     * are kept. Every other SMS (ads, personal messages, one-time passwords...) is ignored: not stored, not shown.
+     */
+    private fun keepSms(item: Item): Boolean =
+        !item.isAd && (item.category == Category.BANK.id || Installments.isBillOrInstallment(item.body))
+
     fun addSms(raw: RawSms) {
         val (item, rule) = applyRule(smsToItemPlain(raw))
+        if (!keepSms(item)) return
         if (db.insert(item)) {
             changed()
             if (rule?.action == RuleAction.REMIND) remindNow(item.sourceKey)
@@ -188,7 +197,7 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
     /** Stores a new SMS (default SMS app mode). Only ad SMS can be kept out of the phone's inbox. */
     fun receiveSms(raw: RawSms): SmsDecision {
         val (item, rule) = applyRule(smsToItemPlain(raw))
-        if (db.insert(item)) {
+        if (keepSms(item) && db.insert(item)) {
             changed()
             if (rule?.action == RuleAction.REMIND) remindNow(item.sourceKey)
             afterNew(item)
@@ -361,6 +370,8 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
             }
             if (s.billReminders) scheduleBill(item)
             if (s.ledgerAsk) askLedger(item)
+            // A bank SMS for an installment (or a bill that matches one of the user's installments): tick it as paid.
+            matchInstallmentsNow()
         } catch (_: Exception) { }
     }
 
@@ -410,6 +421,8 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         val id = db.saveMyBill(b)
         com.rez.notif.notif.Reminders.scheduleBill(context, b.copy(id = id))
         changed()
+        // The bill may already have been paid this month (e.g. the SMS came before the user added it).
+        matchInstallmentsNow()
     }
 
     suspend fun deleteMyBill(id: Long) = withContext(Dispatchers.IO) {
@@ -459,7 +472,13 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
     /** Ticks (or unticks) a hand-entered installment as paid for [month]; its reminders for that month stay quiet. */
     suspend fun setPaid(billId: Long, month: Int, paid: Boolean) = withContext(Dispatchers.IO) {
         val key = "$billId:$month"
-        prefs.update { it.copy(paidBills = if (paid) it.paidBills + key else it.paidBills - key) }
+        prefs.update {
+            it.copy(
+                paidBills = if (paid) it.paidBills + key else it.paidBills - key,
+                // Unticked by hand: the automatic bank-payment match must not tick it again.
+                unpaidBills = if (paid) it.unpaidBills - key else it.unpaidBills + key,
+            )
+        }
         changed()
     }
 
@@ -470,6 +489,60 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         if (!b.monthly || month <= b.month) db.deleteBudgetLine(b.id)
         else db.saveBudgetLine(b.copy(until = com.rez.notif.classify.Budget.prev(month)))
         changed()
+    }
+
+    // ---------- installments paid from the bank ----------
+
+    private fun epochDayOf(time: Long): Long =
+        java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+
+    /**
+     * Ticks the user's installments/bills ("قسط و قبض‌های من") as paid when a bank payment matches one:
+     * the amount is the same or close (fee, insurance...) and the day is near the bill's day of the month.
+     * A transfer to the user's own other account is not a payment (it is OWN and left out); the deduction on
+     * that account is, so "transfer to my other bank account -> the installment is taken there" still matches.
+     * Returns the keys ("billId:yyyymm") newly ticked.
+     */
+    private fun autoMatchInstallments(entries: List<Ledger.Entry>): List<String> {
+        val bills = db.myBills().filter { it.amount > 0 }
+        if (bills.isEmpty()) return emptyList()
+        val refs = bills.map { Installments.BillRef(it.id, it.amount, it.day, it.startYm, it.remaining) }
+        val pays = entries.filter {
+            it.out > 0 && !it.manual && it.counted && !it.isOwn &&
+                (it.kind == com.rez.notif.classify.Spending.Kind.BILL || Installments.isPayment(it.text) ||
+                    it.category == Installments.CAT_INSTALLMENT || it.category == Installments.CAT_BILL)
+        }.map { Installments.Pay(it.id, epochDayOf(it.time), it.out / 10) }
+        if (pays.isEmpty()) return emptyList()
+        val found = Installments.matchPaid(refs, pays)
+        val s = prefs.current
+        val fresh = found.entries.map { "${it.key}:${it.value}" }.filter { it !in s.paidBills && it !in s.unpaidBills }
+        if (fresh.isNotEmpty()) {
+            prefs.update { it.copy(paidBills = it.paidBills + fresh) }
+            changed()
+        }
+        return fresh
+    }
+
+    /** After a new bank message (or a new bill): tick any installment this payment paid. */
+    private fun matchInstallmentsNow() {
+        val now = System.currentTimeMillis()
+        autoMatchInstallments(ledgerEntries(now - 40 * 86_400_000L, now + 60_000L))
+    }
+
+    /**
+     * One-time cleanup after the update: SMS stored before the app became a money manager and are not about money
+     * are hidden (soft delete: the phone's inbox is not touched). Installment/bill payments stored earlier
+     * under another category are made bank messages, so they count in the ledger too.
+     */
+    suspend fun pruneNonMoneySms(): Int = withContext(Dispatchers.IO) {
+        val all = db.query(ItemQuery(source = Source.SMS, includeAds = true, limit = 100_000))
+        all.filter { keepSms(it) && it.category != Category.BANK.id && Installments.isPayment(it.body) }
+            .forEach { db.updateCategory(it.id, Category.BANK.id, false) }
+        val ids = all.filter { !keepSms(it) }.map { it.id }
+        if (ids.isEmpty()) return@withContext 0
+        db.delete(ids)
+        changed()
+        ids.size
     }
 
     // ---------- ledger (دفتر حساب) ----------
@@ -546,6 +619,8 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         val (start, end) = monthRange(month)
         // Read 40 days more, so the first SMS of the month has a balance before it.
         val all = ledgerEntries(start - 40 * 86_400_000L, end)
+        // Installments paid from the bank: tick the matching one in "قسط و قبض‌های من" (also catches payments made before).
+        autoMatchInstallments(all)
         val inMonth = all.filter { it.time in start until end }.sortedByDescending { it.time }
         val gaps = Ledger.gaps(all).filter { it.to in start until end }
         val learned = db.ledgerLearned()
@@ -1047,7 +1122,7 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
     suspend fun firstScan(onProgress: (done: Int, total: Int) -> Unit): List<Analyzer.Suggestion> =
         withContext(Dispatchers.IO) {
             val raws = SmsReader.readInbox(context, 0L, onProgress)
-            val items = raws.map { smsToItem(it) }
+            val items = raws.map { smsToItem(it) }.filter(::keepSms)
             val msgs = items.map { Analyzer.Msg(it.sourceKey, it.sender, it.body, Category.of(it.category)) }
             Analyzer.smoothBySender(msgs)
             val dayAgo = System.currentTimeMillis() - 86_400_000L
@@ -1075,7 +1150,7 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
     suspend fun syncSms(): Int = withContext(Dispatchers.IO) {
         // Look one day back from the newest stored SMS, so nothing at the edge is missed.
         val since = (db.latestSmsTime() - 86_400_000L).coerceAtLeast(0L)
-        val n = db.insertAll(SmsReader.readInbox(context, since).map { smsToItem(it) })
+        val n = db.insertAll(SmsReader.readInbox(context, since).map { smsToItem(it) }.filter(::keepSms))
         if (n > 0) changed()
         n
     }
