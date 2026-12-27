@@ -111,7 +111,6 @@ fun CalendarScreen(nav: Navigator, embedded: Boolean = false, startAdding: Boole
     var selected by rememberSaveable { mutableLongStateOf(today) }
     var editing by remember { mutableStateOf<Planner.PlanEvent?>(null) }
     var adding by remember { mutableStateOf(startAdding) }
-    var todoPane by rememberSaveable { mutableStateOf(false) }
     val view by rememberLoaded(repo, y, m) { repo.calendar(y, m) }
     val scope = rememberCoroutineScope()
 
@@ -122,23 +121,11 @@ fun CalendarScreen(nav: Navigator, embedded: Boolean = false, startAdding: Boole
     }
 
     Column(Modifier.imePadding()) {
-        GlassTopBar(title = if (todoPane) t("کارها") else t("تقویم"), subtitle = if (todoPane) null else t("قسط، چک، سفر و یادآور"), onBack = if (embedded) null else nav::back) {
-            if (!todoPane) IconBubble(Icons.Rounded.Add, { adding = true })
+        // The tasks ("کارها") moved to their own bottom tab (the work assistant); the calendar is only the calendar.
+        GlassTopBar(title = t("تقویم"), subtitle = t("قسط، چک، سفر و یادآور"), onBack = if (embedded) null else nav::back) {
+            IconBubble(Icons.Rounded.Add, { adding = true })
         }
-        // Calendar or the to-do list, one switch on top.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(50)).background(g.textDim.copy(alpha = 0.12f)).padding(4.dp)) {
-            listOf(false to t("تقویم"), true to t("کارها")).forEach { (isTodo, label) ->
-                val on = todoPane == isTodo
-                Text(
-                    label, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                    color = if (on) Color.White else g.text, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (on) g.accent else Color.Transparent)
-                        .clickable { todoPane = isTodo }.padding(vertical = 8.dp),
-                )
-            }
-        }
-        if (todoPane) TodoPane(selected) else LazyColumn(contentPadding = PaddingValues(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(contentPadding = PaddingValues(bottom = if (embedded) 130.dp else 90.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -198,7 +185,7 @@ fun CalendarScreen(nav: Navigator, embedded: Boolean = false, startAdding: Boole
                             Planner.MarkKind.EVENT, Planner.MarkKind.EXPENSE, Planner.MarkKind.TRIP -> scope.launch { editing = repo.event(mk.refId) }
                             Planner.MarkKind.INSTALLMENT -> nav.go(Screen.Money)
                             Planner.MarkKind.CHEQUE_IN, Planner.MarkKind.CHEQUE_OUT -> nav.go(Screen.Commitments)
-                            Planner.MarkKind.TODO -> todoPane = true
+                            Planner.MarkKind.TODO -> nav.go(Screen.Tasks())
                         }
                     },
                 ) {

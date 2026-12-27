@@ -23,7 +23,7 @@ class Db private constructor(
     val encrypted: Boolean get() = key.isNotEmpty()
 
     companion object {
-        const val VERSION = 11
+        const val VERSION = 13
         private const val PLAIN = "notif.db"
         private const val SECURE = "notif-secure.db"
 
@@ -136,6 +136,8 @@ class Db private constructor(
         createV9(db)
         createV10(db)
         createV11(db)
+        createV12(db)
+        createV13(db)
         db.execSQL("CREATE INDEX idx_items_cat_time ON items(category, timestamp DESC)")
         db.execSQL("CREATE INDEX idx_items_time ON items(timestamp DESC)")
         db.execSQL("CREATE INDEX idx_items_sender ON items(sender)")
@@ -210,6 +212,24 @@ class Db private constructor(
         db.execSQL("CREATE TABLE IF NOT EXISTS todos (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL UNIQUE, list_uid TEXT NOT NULL, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0, remind_at INTEGER NOT NULL DEFAULT 0, toman INTEGER NOT NULL DEFAULT 0, assignee TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)")
     }
 
+    /**
+     * v12: the work assistant and the user's own tags.
+     * assistant_kv: the assistant's memory (profile: its name, the user, personal brand, company...).
+     * assistant_notes: notes and reports the assistant wrote (encrypted with the rest of the database).
+     * ledger_cats: tags (categories) the user made for the ledger.
+     */
+    private fun createV12(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS assistant_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS assistant_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, time INTEGER NOT NULL, kind TEXT NOT NULL, world TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, text_hash TEXT NOT NULL UNIQUE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS ledger_cats (name TEXT PRIMARY KEY, created INTEGER NOT NULL)")
+    }
+
+    /** v13: recurring tasks and priority on the to-do list (additive columns). */
+    private fun createV13(db: SQLiteDatabase) {
+        runCatching { db.execSQL("ALTER TABLE todos ADD COLUMN repeat TEXT NOT NULL DEFAULT ''") }
+        runCatching { db.execSQL("ALTER TABLE todos ADD COLUMN priority INTEGER NOT NULL DEFAULT 0") }
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Never drop user data here; only add.
         if (oldVersion < 2) {
@@ -226,6 +246,56 @@ class Db private constructor(
         if (oldVersion < 9) createV9(db)
         if (oldVersion < 10) createV10(db)
         if (oldVersion < 11) createV11(db)
+        if (oldVersion < 12) createV12(db)
+        if (oldVersion < 13) createV13(db)
+    }
+
+    // ---------- the assistant's memory ----------
+
+    fun kvGet(key: String): String? =
+        readableDatabase.rawQuery("SELECT v FROM assistant_kv WHERE k = ?", arrayOf(key)).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+
+    fun kvPut(key: String, value: String) {
+        writableDatabase.insertWithOnConflict("assistant_kv", null, ContentValues().apply { put("k", key); put("v", value) }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    data class AssistantNote(val id: Long, val time: Long, val kind: String, val world: String, val body: String)
+
+    fun assistantNotes(limit: Int = 200): List<AssistantNote> =
+        readableDatabase.rawQuery("SELECT id, time, kind, world, body FROM assistant_notes ORDER BY time DESC, id DESC LIMIT ?", arrayOf(limit.toString())).use { c ->
+            val l = ArrayList<AssistantNote>()
+            while (c.moveToNext()) l += AssistantNote(c.getLong(0), c.getLong(1), c.getString(2), c.getString(3), c.getString(4))
+            l
+        }
+
+    /** Adds a note; the same text twice about the same day is kept once. Returns the id, or 0 when it was a duplicate. */
+    fun addAssistantNote(time: Long, kind: String, world: String, body: String, hash: String): Long =
+        writableDatabase.insertWithOnConflict(
+            "assistant_notes", null,
+            ContentValues().apply { put("time", time); put("kind", kind); put("world", world); put("body", body); put("text_hash", hash) },
+            SQLiteDatabase.CONFLICT_IGNORE,
+        )
+
+    fun deleteAssistantNote(id: Long) {
+        writableDatabase.delete("assistant_notes", "id = ?", arrayOf(id.toString()))
+    }
+
+    // ---------- tags the user made ----------
+
+    fun customCats(): List<String> =
+        readableDatabase.rawQuery("SELECT name FROM ledger_cats ORDER BY created, name", null).use { c ->
+            val l = ArrayList<String>()
+            while (c.moveToNext()) l += c.getString(0)
+            l
+        }
+
+    fun addCustomCat(name: String) {
+        writableDatabase.insertWithOnConflict("ledger_cats", null, ContentValues().apply { put("name", name); put("created", System.currentTimeMillis()) }, SQLiteDatabase.CONFLICT_IGNORE)
+    }
+
+    /** Removing a tag keeps the transactions that used it as they are; they just point to a name no longer offered. */
+    fun removeCustomCat(name: String) {
+        writableDatabase.delete("ledger_cats", "name = ?", arrayOf(name))
     }
 
     // ---------- password wallet ----------
@@ -372,11 +442,12 @@ class Db private constructor(
 
     /** All tasks, deleted ones too (they are kept so a shared copy does not bring them back). */
     fun todos(): List<com.rez.notif.classify.Todos.Todo> =
-        readableDatabase.rawQuery("SELECT id, uid, list_uid, title, done, due, remind_at, toman, assignee, note, updated, deleted FROM todos ORDER BY done, due = 0, due, id", null).use { c ->
+        readableDatabase.rawQuery("SELECT id, uid, list_uid, title, done, due, remind_at, toman, assignee, note, updated, deleted, repeat, priority FROM todos ORDER BY done, due = 0, due, id", null).use { c ->
             val l = ArrayList<com.rez.notif.classify.Todos.Todo>()
             while (c.moveToNext()) l += com.rez.notif.classify.Todos.Todo(
                 c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getInt(4) == 1, c.getLong(5), c.getLong(6),
                 c.getLong(7), c.getString(8), c.getString(9), c.getLong(10), c.getInt(11) == 1,
+                c.getString(12).orEmpty(), c.getInt(13),
             )
             l
         }
@@ -388,6 +459,7 @@ class Db private constructor(
             put("uid", t.uid); put("list_uid", t.listUid); put("title", t.title); put("done", if (t.done) 1 else 0); put("due", t.due)
             put("remind_at", t.remindAt); put("toman", t.toman); put("assignee", t.assignee); put("note", t.note); put("updated", t.updated)
             put("deleted", if (t.deleted) 1 else 0)
+            put("repeat", t.repeat); put("priority", t.priority)
         }
         return if (t.id > 0) { writableDatabase.update("todos", v, "id = ?", arrayOf(t.id.toString())); t.id }
         else writableDatabase.insertWithOnConflict("todos", null, v, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,9 +67,11 @@ import com.rez.notif.classify.Jalali
 import com.rez.notif.classify.Todos
 import com.rez.notif.data.PartnerStore
 import com.rez.notif.i18n.t
+import com.rez.notif.ui.Navigator
 import com.rez.notif.ui.components.GlassButton
 import com.rez.notif.ui.components.GlassCard
 import com.rez.notif.ui.components.GlassChip
+import com.rez.notif.ui.components.GlassTopBar
 import com.rez.notif.ui.components.fa
 import com.rez.notif.ui.rememberLoaded
 import com.rez.notif.ui.theme.LocalGlass
@@ -77,8 +80,16 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-private fun dayOf(ms: Long): Long = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
-private fun millisOf(day: Long, hour: Int, minute: Int = 0): Long = LocalDate.ofEpochDay(day).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+internal fun dayOf(ms: Long): Long = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+internal fun millisOf(day: Long, hour: Int, minute: Int = 0): Long = LocalDate.ofEpochDay(day).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+/** Persian label of a repeat key (for t()). */
+internal fun repeatLabel(key: String): String = when (key) {
+    Todos.REPEAT_DAILY -> "هر روز"
+    Todos.REPEAT_WEEKLY -> "هر هفته"
+    Todos.REPEAT_MONTHLY -> "هر ماه"
+    else -> ""
+}
 
 /** "امروز"، "فردا"، "۱۸ آذر" and the hour. */
 fun todoWhen(ms: Long): String {
@@ -87,6 +98,18 @@ fun todoWhen(ms: Long): String {
     val day = when (d - today) { 0L -> t("امروز"); 1L -> t("فردا"); -1L -> t("دیروز"); else -> fa(Jalali.dayMonth(d)) }
     val time = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalTime()
     return if (time.hour == 0 && time.minute == 0) day else day + "  " + fa(String.format(java.util.Locale.US, "%d:%02d", time.hour, time.minute))
+}
+
+/**
+ * The list manager ("لیست‌ها و اشتراک"): make lists with colors, edit/delete them, and share a list with a team or
+ * friends as a locked file that merges back. Opened from the top of the "کارها" tab.
+ */
+@Composable
+fun TodoListsScreen(nav: Navigator) {
+    Column(Modifier.imePadding()) {
+        GlassTopBar(title = t("لیست‌ها و اشتراک"), subtitle = t("ساخت لیست، اشتراک با تیم و دریافت"), onBack = nav::back)
+        TodoPane(LocalDate.now().toEpochDay())
+    }
 }
 
 /**
@@ -248,7 +271,7 @@ fun TodoPane(startDay: Long) {
 }
 
 @Composable
-private fun TodoRow(td: Todos.Todo, color: Color, modifier: Modifier, onTick: () -> Unit, onOpen: () -> Unit) {
+internal fun TodoRow(td: Todos.Todo, color: Color, modifier: Modifier, onTick: () -> Unit, onOpen: () -> Unit) {
     val g = LocalGlass.current
     val overdue = !td.done && td.due > 0 && dayOf(td.due) < LocalDate.now().toEpochDay()
     GlassCard(modifier.fillMaxWidth().padding(horizontal = 16.dp).animateContentSize(), contentPadding = 12.dp, onClick = onOpen) {
@@ -271,6 +294,8 @@ private fun TodoRow(td: Todos.Todo, color: Color, modifier: Modifier, onTick: ()
                 )
                 val bits = listOfNotNull(
                     td.due.takeIf { it > 0 }?.let { (if (td.remindAt > 0) "⏰ " else "") + todoWhen(it) },
+                    when (td.priority) { Todos.PRIORITY_URGENT -> "‼️ " + t("فوری"); Todos.PRIORITY_HIGH -> "❗ " + t("مهم"); else -> null },
+                    if (td.repeat.isNotEmpty()) "🔁 " + t(repeatLabel(td.repeat)) else null,
                     td.assignee.takeIf { it.isNotBlank() }?.let { "👤 $it" },
                     td.note.takeIf { it.isNotBlank() }?.take(30),
                 )
@@ -284,7 +309,7 @@ private fun TodoRow(td: Todos.Todo, color: Color, modifier: Modifier, onTick: ()
 /** Add or edit a task: title, list, day + hour, reminder, amount, person, note. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TodoDialog(start: Todos.Todo, lists: List<Todos.TodoList>, defaultDay: Long, onDismiss: () -> Unit, onSave: (Todos.Todo) -> Unit, onDelete: (() -> Unit)?) {
+internal fun TodoDialog(start: Todos.Todo, lists: List<Todos.TodoList>, defaultDay: Long, onDismiss: () -> Unit, onSave: (Todos.Todo) -> Unit, onDelete: (() -> Unit)?) {
     val g = LocalGlass.current
     val today = LocalDate.now().toEpochDay()
     var title by remember { mutableStateOf(start.title) }
@@ -296,6 +321,8 @@ private fun TodoDialog(start: Todos.Todo, lists: List<Todos.TodoList>, defaultDa
     var amount by remember { mutableStateOf(if (start.toman > 0) start.toman.toString() else "") }
     var person by remember { mutableStateOf(start.assignee) }
     var note by remember { mutableStateOf(start.note) }
+    var priority by remember { mutableStateOf(start.priority) }
+    var repeat by remember { mutableStateOf(start.repeat) }
     val a = amount.toLongOrNull() ?: 0
 
     AlertDialog(
@@ -325,6 +352,20 @@ private fun TodoDialog(start: Todos.Todo, lists: List<Todos.TodoList>, defaultDa
                         androidx.compose.material3.Switch(remind, { remind = it })
                     }
                 }
+                Text(t("اولویت"), style = MaterialTheme.typography.labelLarge, color = g.text)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlassChip(t("عادی"), priority == Todos.PRIORITY_NONE, { priority = Todos.PRIORITY_NONE })
+                    GlassChip(t("مهم"), priority == Todos.PRIORITY_HIGH, { priority = Todos.PRIORITY_HIGH })
+                    GlassChip(t("فوری"), priority == Todos.PRIORITY_URGENT, { priority = Todos.PRIORITY_URGENT })
+                }
+                Text(t("تکرار"), style = MaterialTheme.typography.labelLarge, color = g.text)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlassChip(t("بی‌تکرار"), repeat.isEmpty(), { repeat = "" })
+                    GlassChip(t("هر روز"), repeat == Todos.REPEAT_DAILY, { repeat = Todos.REPEAT_DAILY; if (day < 0) day = today })
+                    GlassChip(t("هر هفته"), repeat == Todos.REPEAT_WEEKLY, { repeat = Todos.REPEAT_WEEKLY; if (day < 0) day = today })
+                    GlassChip(t("هر ماه"), repeat == Todos.REPEAT_MONTHLY, { repeat = Todos.REPEAT_MONTHLY; if (day < 0) day = today })
+                }
+                if (repeat.isNotEmpty()) Text(t("کار تکرارشونده با زدن تیک، نسخه‌ی بعدی‌ش خودکار ساخته میشه."), style = MaterialTheme.typography.labelSmall, color = g.textDim)
                 OutlinedTextField(
                     amount, { v -> amount = v.map { c -> if (c in '۰'..'۹') '0' + (c - '۰') else c }.filter { it.isDigit() }.joinToString("").take(12) },
                     label = { Text(t("هزینه به تومان (اختیاری)")) }, singleLine = true,
@@ -338,7 +379,7 @@ private fun TodoDialog(start: Todos.Todo, lists: List<Todos.TodoList>, defaultDa
         confirmButton = {
             TextButton(enabled = title.isNotBlank(), onClick = {
                 val due = if (day >= 0) millisOf(day, hour) else 0L
-                onSave(start.copy(title = title.trim(), listUid = listUid, due = due, remindAt = if (day >= 0 && remind) due else 0L, toman = a, assignee = person.trim(), note = note.trim()))
+                onSave(start.copy(title = title.trim(), listUid = listUid, due = due, remindAt = if (day >= 0 && remind) due else 0L, toman = a, assignee = person.trim(), note = note.trim(), priority = priority, repeat = if (day >= 0) repeat else ""))
             }) { Text(t("ذخیره")) }
         },
         dismissButton = {

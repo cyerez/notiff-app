@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.Icons
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
@@ -61,7 +63,7 @@ import com.rez.notif.ui.components.pressable
 import com.rez.notif.ui.components.tint
 import com.rez.notif.ui.theme.LocalGlass
 
-/** The tabs at the bottom: the money manager — home, transactions, calendar, tools and settings. */
+/** The tabs at the bottom: the money manager — home, transactions, calendar, tools and the work assistant ("کارها"). */
 enum class HomeTab(val label: String, val icon: ImageVector) {
     /** "شاخ گاو" home: total balance, bank cards, what was this, next 7 days, today. */
     MONEY("خانه", Icons.Rounded.Home),
@@ -71,14 +73,15 @@ enum class HomeTab(val label: String, val icon: ImageVector) {
     CALENDAR("تقویم", Icons.Rounded.CalendarMonth),
     /** All the tools: commitments, budget, dong, wallet, OCR... */
     APPS("برنامه‌ها", Icons.Rounded.Apps),
-    SETTINGS("تنظیمات", Icons.Rounded.Settings),
+    /** The work assistant: tasks, voice notes, reminders and the report writer (settings moved to the top bar). */
+    TASKS("کارها", Icons.Rounded.Checklist),
 }
 
 /** The tabs shown at the bottom. */
-private val tabs = listOf(HomeTab.MONEY, HomeTab.LEDGER, HomeTab.CALENDAR, HomeTab.APPS, HomeTab.SETTINGS)
+private val tabs = listOf(HomeTab.MONEY, HomeTab.LEDGER, HomeTab.CALENDAR, HomeTab.APPS, HomeTab.TASKS)
 
 /** Stays on the same tab when coming back from another screen. */
-private val currentTab = mutableStateOf(HomeTab.MONEY)
+internal val currentTab = mutableStateOf(HomeTab.MONEY)
 
 @Composable
 fun HomeScreen(nav: Navigator) {
@@ -111,7 +114,7 @@ fun HomeScreen(nav: Navigator) {
                 HomeTab.LEDGER -> LedgerScreen(nav, embedded = true)
                 HomeTab.CALENDAR -> CalendarScreen(nav, embedded = true)
                 HomeTab.APPS -> AppsTab(nav)
-                HomeTab.SETTINGS -> SettingsScreen(nav, embedded = true)
+                HomeTab.TASKS -> TasksScreen(nav, embedded = true)
             }
         }
         BottomTabs(
@@ -170,7 +173,7 @@ private fun outlined(tb: HomeTab): androidx.compose.ui.graphics.vector.ImageVect
     HomeTab.LEDGER -> androidx.compose.material.icons.Icons.Outlined.AccountBalance
     HomeTab.CALENDAR -> androidx.compose.material.icons.Icons.Outlined.CalendarMonth
     HomeTab.APPS -> androidx.compose.material.icons.Icons.Outlined.Apps
-    HomeTab.SETTINGS -> androidx.compose.material.icons.Icons.Outlined.Settings
+    HomeTab.TASKS -> androidx.compose.material.icons.Icons.Outlined.Checklist
 }
 
 @Composable

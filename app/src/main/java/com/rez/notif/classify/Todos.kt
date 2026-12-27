@@ -34,7 +34,20 @@ object Todos {
         val updated: Long = 0,
         /** Deleted on some phone: kept as a "tombstone" so a merge does not bring it back. */
         val deleted: Boolean = false,
-    )
+        /** Repeat key: "" (none), [REPEAT_DAILY], [REPEAT_WEEKLY], [REPEAT_MONTHLY]. */
+        val repeat: String = "",
+        /** [PRIORITY_NONE], [PRIORITY_HIGH] or [PRIORITY_URGENT]. */
+        val priority: Int = PRIORITY_NONE,
+    ) {
+        val repeats: Boolean get() = repeat.isNotEmpty()
+    }
+
+    const val REPEAT_DAILY = "daily"
+    const val REPEAT_WEEKLY = "weekly"
+    const val REPEAT_MONTHLY = "monthly"
+    const val PRIORITY_NONE = 0
+    const val PRIORITY_HIGH = 1
+    const val PRIORITY_URGENT = 2
 
     val COLORS = listOf(0xFF5B8CFF, 0xFF3FB27F, 0xFFF2A93B, 0xFFE57BB8, 0xFF8E6CEF, 0xFFE0604E, 0xFF26A6B5)
 
@@ -72,7 +85,8 @@ object Todos {
         lists.forEach { add(listOf("list", it.uid, it.name, it.color.toString(), it.updated.toString())) }
         todos.forEach {
             add(listOf("todo", it.uid, it.listUid, it.title, if (it.done) "1" else "0", it.due.toString(), it.remindAt.toString(),
-                it.toman.toString(), it.assignee, it.note, it.updated.toString(), if (it.deleted) "1" else "0"))
+                it.toman.toString(), it.assignee, it.note, it.updated.toString(), if (it.deleted) "1" else "0",
+                it.repeat, it.priority.toString()))
         }
     })
 
@@ -87,10 +101,55 @@ object Todos {
             from = head.getOrElse(2) { "" },
             lists = rows.filter { it[0] == "list" }.map { TodoList(0, it[1], it[2], it[3].toLong(), it[4].toLong()) },
             todos = rows.filter { it[0] == "todo" }.map {
-                Todo(0, it[1], it[2], it[3], it[4] == "1", it[5].toLong(), it[6].toLong(), it[7].toLong(), it[8], it[9], it[10].toLong(), it[11] == "1")
+                Todo(
+                    id = 0, uid = it[1], listUid = it[2], title = it[3], done = it[4] == "1", due = it[5].toLong(),
+                    remindAt = it[6].toLong(), toman = it[7].toLong(), assignee = it[8], note = it[9], updated = it[10].toLong(),
+                    deleted = it[11] == "1", repeat = it.getOrNull(12).orEmpty(),
+                    priority = it.getOrNull(13)?.toIntOrNull() ?: PRIORITY_NONE,
+                )
             },
         )
     }.getOrNull()
+
+    // ---------- repeat, priority, search ----------
+
+    /** Epoch day -> next occurrence for a repeat key, keeping the same time of day. [today] is the day it was ticked. */
+    fun nextRepeatDay(day: Long, repeat: String, today: Long): Long = when (repeat) {
+        REPEAT_DAILY -> maxOf(day + 1, today + 1)
+        REPEAT_WEEKLY -> maxOf(day + 7, today + 1)
+        REPEAT_MONTHLY -> {
+            val j = Jalali.ofEpochDay(day)
+            val (ny, nm) = Jalali.plusMonths(j.y, j.m, 1)
+            maxOf(Jalali.toEpochDay(ny, nm, minOf(j.d, Jalali.daysInMonth(ny, nm))), today + 1)
+        }
+        else -> day
+    }
+
+    /**
+     * The next copy of a repeating task when it is ticked: fresh uid, same time of day moved to [nextRepeatDay],
+     * reminder kept only if the old one had one. Null when the task does not repeat.
+     */
+    fun nextOccurrence(t: Todo, today: Long, dueDay: (Long) -> Long, now: Long = System.currentTimeMillis()): Todo? {
+        if (t.repeat.isEmpty() || t.due <= 0) return null
+        val oldDay = dueDay(t.due)
+        val newDay = nextRepeatDay(oldDay, t.repeat, today)
+        val newDue = t.due + (newDay - oldDay) * 86_400_000L
+        return t.copy(
+            id = 0, uid = newUid(), done = false, deleted = false, updated = now,
+            due = newDue, remindAt = if (t.remindAt > 0) newDue else 0,
+        )
+    }
+
+    /** Puts the urgent / high tasks first, then the dated ones soonest first. */
+    fun sortByPriority(list: List<Todo>): List<Todo> =
+        list.sortedWith(compareByDescending<Todo> { it.priority }.thenBy { it.due == 0L }.thenBy { it.due })
+
+    /** Tasks whose title or note contains [query] (case-insensitive, Persian letters normalized); empty -> all. */
+    fun search(todos: List<Todo>, query: String): List<Todo> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return todos
+        return todos.filter { !it.deleted && (it.title.lowercase().contains(q) || it.note.lowercase().contains(q)) }
+    }
 
     /** A plain checklist to paste in a chat ("☐ buy bread  ·  Reza"). */
     fun asText(list: TodoList, todos: List<Todo>): String = buildString {

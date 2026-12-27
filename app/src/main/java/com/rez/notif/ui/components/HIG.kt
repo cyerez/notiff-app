@@ -117,10 +117,9 @@ fun SettingsRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = g.text)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = g.textDim, maxLines = 2, modifier = Modifier.padding(top = 1.dp))
-        }
-        if (value != null) {
-            Spacer(Modifier.width(8.dp))
-            Text(value, style = MaterialTheme.typography.subhead(), color = g.textDim, maxLines = 1)
+            // The current value goes under the title (wraps normally). On the same line it would squeeze the title
+            // into a narrow column and wrap it letter by letter (e.g. "۵ و پ...ک").
+            if (value != null) Text(value, style = MaterialTheme.typography.subhead(), color = g.textDim, modifier = Modifier.padding(top = 1.dp))
         }
         trailing()
         if (onClick != null) {

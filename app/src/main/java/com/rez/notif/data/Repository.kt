@@ -613,6 +613,10 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         val chequesSoon: List<com.rez.notif.classify.Cheque> = emptyList(),
         val goals: List<com.rez.notif.classify.Goal> = emptyList(),
         val commitments: com.rez.notif.classify.Commitments.Totals? = null,
+        /** Tags (categories) the user made themselves. */
+        val customCats: List<String> = emptyList(),
+        /** Places that repeat with no tag: the app suggests making one. */
+        val suggestions: List<com.rez.notif.classify.Ledger.Suggestion> = emptyList(),
     )
 
     suspend fun ledger(month: Int): LedgerView = withContext(Dispatchers.IO) {
@@ -651,6 +655,7 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
             goals.filter { !it.done }.sumOf { it.monthly }, daysLeft,
         )
         val cheques = db.cheques()
+        val custom = db.customCats()
         LedgerView(
             month, inMonth, gaps, summary, myCards,
             all.groupingBy { it.account }.eachCount().entries.sortedByDescending { it.value }.map { it.key },
@@ -658,6 +663,8 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
             unreadable, db.limits(), left.takeIf { income > 0 }, daysLeft, planned,
             com.rez.notif.classify.Commitments.dueSoon(cheques, System.currentTimeMillis()), goals,
             com.rez.notif.classify.Commitments.totals(db.debts(), cheques),
+            custom,
+            Ledger.suggestCategories(inMonth, learned, tags),
         )
     }
 
@@ -692,7 +699,9 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         return withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             val all = ledgerEntries(now - 120L * 86_400_000L, Long.MAX_VALUE)
-            val balances = Ledger.balances(all, now)
+            // Latest printed balance of each account, moved by the movements after it that had no balance of their
+            // own (e.g. a Blu purchase notification), so the home never shows an old balance the ledger already knows is lower.
+            val balances = Ledger.currentBalances(all, now)
             // Banks the app can tell from the messages themselves (name in the first line, account/card/Sheba formats).
             BankNames.updateAuto(
                 all.filter { !it.manual }.groupBy { com.rez.notif.classify.Banks.split(it.account).first.removeSuffix(com.rez.notif.classify.Banks.CREDIT) }
@@ -818,11 +827,43 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         rows.size
     }
 
-    /** Spending categories, the ones the user picks most first. */
+    /** Spending categories: the user's own tags and the built-in ones, the most used first. */
     private fun categoryOrder(): List<String> {
+        val custom = db.customCats()
+        val all = Ledger.SPEND_CATS + custom
         val used = (db.ledgerTags().values + db.ledgerLearned().values + db.manualTxs().map { it.category })
-            .filter { it in Ledger.SPEND_CATS }.groupingBy { it }.eachCount()
-        return Ledger.SPEND_CATS.sortedByDescending { used[it] ?: 0 }
+            .filter { it in all }.groupingBy { it }.eachCount()
+        return (Ledger.SPEND_CATS + custom).distinct().sortedByDescending { used[it] ?: 0 }
+    }
+
+    /**
+     * Makes a tag (category) of the user's own. If the same name is built in, nothing new is stored.
+     * Returns the cleaned name, or null when it is empty.
+     */
+    suspend fun addCategory(name: String): String? = withContext(Dispatchers.IO) {
+        val n = name.trim().replace(Regex("\\s+"), " ").take(24)
+        if (n.isEmpty()) return@withContext null
+        if (n !in Ledger.SPEND_CATS && n !in Ledger.INCOME_CATS) db.addCustomCat(n)
+        changed()
+        n
+    }
+
+    /** Removes a tag the user made. Transactions that already have it keep it; it is just no longer offered. */
+    suspend fun removeCategory(name: String) = withContext(Dispatchers.IO) {
+        db.removeCustomCat(name)
+        changed()
+    }
+
+    /**
+     * Makes the tag [name] and puts every entry of [suggestion] in it (with learning, so the same shop/card gets it
+     * next time). Returns the tag name, or null when it was empty.
+     */
+    suspend fun applySuggestion(s: Ledger.Suggestion, name: String, learn: Boolean = true): String? = withContext(Dispatchers.IO) {
+        val n = addCategory(name) ?: return@withContext null
+        s.ids.forEach { db.setLedgerTag(it, n) }
+        if (learn && s.party.isNotEmpty()) db.setLearned(s.party, n)
+        changed()
+        n
     }
 
     /** The user names an entry's category. With [learn], the same card/shop gets it from now on. */
@@ -978,12 +1019,25 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         changed(); id
     }
 
-    /** Ticks a task. [toLedger]: its amount goes to the ledger as a hand-entered spending (category "کارها"). */
+    /**
+     * Ticks a task. [toLedger]: its amount goes to the ledger as a hand-entered spending (category "کارها").
+     * A repeating task (daily / weekly / monthly) gets its next copy when ticked done.
+     */
     suspend fun setTodoDone(t: com.rez.notif.classify.Todos.Todo, done: Boolean, toLedger: Boolean = false) = withContext(Dispatchers.IO) {
-        db.saveTodo(t.copy(done = done, updated = System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        db.saveTodo(t.copy(done = done, updated = now))
         if (done) com.rez.notif.notif.Reminders.cancelTodo(context, t.id) else com.rez.notif.notif.Reminders.scheduleTodo(context, t)
+        if (done && t.repeat.isNotEmpty() && t.due > 0) {
+            val zone = java.time.ZoneId.systemDefault()
+            val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
+            val dueDay: (Long) -> Long = { ms -> java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toEpochDay() }
+            com.rez.notif.classify.Todos.nextOccurrence(t, today, dueDay, now)?.let { next ->
+                val id = db.saveTodo(next)
+                com.rez.notif.notif.Reminders.scheduleTodo(context, next.copy(id = id))
+            }
+        }
         if (done && toLedger && t.toman > 0) {
-            db.saveManualTx(Db.ManualTx(0, System.currentTimeMillis(), "دستی", t.toman * 10, 0, "کارها", t.title))
+            db.saveManualTx(Db.ManualTx(0, now, "دستی", t.toman * 10, 0, "کارها", t.title))
         }
         changed()
     }
@@ -1023,6 +1077,133 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         com.rez.notif.classify.Todos.openUntil(db.todos(), { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() }, todayEpoch())
     }
 
+    // ---------- the work assistant (کارها) ----------
+
+    suspend fun assistantProfile(): com.rez.notif.classify.Assistant.Profile = withContext(Dispatchers.IO) { AssistantStore.load(db) }
+
+    suspend fun saveAssistantProfile(p: com.rez.notif.classify.Assistant.Profile) = withContext(Dispatchers.IO) {
+        AssistantStore.save(db, p)
+        changed()
+    }
+
+    /** The assistant's memory: notes and reports it kept on the phone (newest first). */
+    suspend fun assistantNotes(limit: Int = 300): List<Db.AssistantNote> = withContext(Dispatchers.IO) { db.assistantNotes(limit) }
+
+    /** Saves a note/report in the assistant's memory. The same text twice in one day is kept once. Returns its id (0 when duplicate). */
+    suspend fun addAssistantNote(kind: String, world: String, body: String, time: Long = System.currentTimeMillis()): Long = withContext(Dispatchers.IO) {
+        val hash = com.rez.notif.classify.Assistant.norm(body).replace(Regex("\\s+"), " ").trim().hashCode().toString() + ":" + time / 86_400_000L
+        val id = db.addAssistantNote(time, kind, world, body, hash)
+        if (id > 0) changed()
+        id.coerceAtLeast(0)
+    }
+
+    suspend fun deleteAssistantNote(id: Long) = withContext(Dispatchers.IO) { db.deleteAssistantNote(id); changed() }
+
+    /** Turns the daily morning briefing on/off (a notification with today's tasks every morning). */
+    fun setBriefing(on: Boolean, hour: Int = prefs.current.briefingHour) {
+        prefs.update { it.copy(briefingOn = on, briefingHour = hour.coerceIn(0, 23)) }
+        com.rez.notif.notif.Reminders.scheduleBriefing(context, on, hour)
+    }
+
+    /** True when the AI provider is connected (Pro + turned on + key and URL set). */
+    fun aiReady(): Boolean {
+        val s = prefs.current
+        return s.aiOn && ProStore.isPro && s.aiKey.isNotBlank() && s.aiBaseUrl.isNotBlank()
+    }
+
+    /** One AI chat call; null on any failure (the app then falls back to its offline rules). */
+    suspend fun aiAsk(system: String, msgs: List<AiClient.Msg>, maxTokens: Int = 400): String? = withContext(Dispatchers.IO) {
+        if (!aiReady()) return@withContext null
+        val s = prefs.current
+        runCatching {
+            AiClient.chat(s.aiBaseUrl, s.aiKey, s.aiModel, listOf(AiClient.Msg("system", system)) + msgs, maxTokens)
+        }.getOrNull()
+    }
+
+    /**
+     * Reads a spoken/typed note into a task: the offline rules always work; with the AI provider on, the model
+     * refines the title, world, date and reminder (and falls back to the rules on any error).
+     */
+    suspend fun assistantCapture(text: String): com.rez.notif.classify.Assistant.Parsed = withContext(Dispatchers.IO) {
+        val today = todayEpoch()
+        val local = com.rez.notif.classify.Assistant.parse(text, today)
+        if (!aiReady()) return@withContext local
+        val p = AssistantStore.load(db)
+        val j = Jalali.ofEpochDay(today)
+        val todayText = String.format(java.util.Locale.US, "%04d/%02d/%02d", j.y, j.m, j.d)
+        val answer = aiAsk(
+            com.rez.notif.classify.Assistant.systemPrompt(p),
+            listOf(AiClient.Msg("user", com.rez.notif.classify.Assistant.capturePrompt(p, text, todayText))),
+            maxTokens = 350,
+        ) ?: return@withContext local
+        runCatching { com.rez.notif.classify.Assistant.applyAiJson(local, answer, today) }.getOrDefault(local)
+    }
+
+    /** The next question of the onboarding interview; the AI may reword it when connected. */
+    suspend fun assistantOnboardingQuestion(p: com.rez.notif.classify.Assistant.Profile, step: Int, answered: String): String {
+        val fallback = com.rez.notif.classify.Assistant.STEPS.getOrNull(step.coerceIn(0, com.rez.notif.classify.Assistant.STEPS.lastIndex))?.question.orEmpty()
+        val answer = aiAsk(com.rez.notif.classify.Assistant.systemPrompt(p), listOf(AiClient.Msg("user", com.rez.notif.classify.Assistant.onboardingPrompt(p, step, answered))), 120)
+            ?: return fallback
+        return answer.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.take(220) ?: fallback
+    }
+
+    /** Polishes a draft report with the AI provider; null when it is off or failed. */
+    suspend fun assistantPolishReport(p: com.rez.notif.classify.Assistant.Profile, world: String, period: String, draft: String): String? =
+        aiAsk(
+            com.rez.notif.classify.Assistant.systemPrompt(p),
+            listOf(AiClient.Msg("user", com.rez.notif.classify.Assistant.reportPrompt(p, world, period, draft))),
+            maxTokens = 800,
+        )?.takeIf { it.isNotBlank() }
+
+    /** The list of a world ("برند شخصی"، "شرکت"، "کارهای من"), made the first time. Returns its uid. */
+    suspend fun worldListUid(world: String): String = withContext(Dispatchers.IO) {
+        val name = world.ifBlank { com.rez.notif.classify.Assistant.GENERAL }
+        db.todoLists().firstOrNull { it.name == name }?.uid ?: run {
+            val uid = com.rez.notif.classify.Todos.newUid()
+            db.saveTodoList(com.rez.notif.classify.Todos.TodoList(uid = uid, name = name, color = colorForWorld(name), updated = System.currentTimeMillis()))
+            changed()
+            uid
+        }
+    }
+
+    private fun colorForWorld(world: String): Long = when (world) {
+        com.rez.notif.classify.Assistant.BRAND -> 0xFFE57BB8
+        com.rez.notif.classify.Assistant.COMPANY -> 0xFF5B8CFF
+        else -> 0xFF3FB27F
+    }
+
+    /**
+     * Writes the work report of [world] for [period] ("امروز"، "این هفته"، "این ماه") from the tasks and the notes.
+     * [polish] true and the AI on: the report is made nicer by the model. Returns the report text.
+     */
+    suspend fun buildWorkReport(world: String, period: String, polish: Boolean = false): String = withContext(Dispatchers.IO) {
+        val profile = AssistantStore.load(db)
+        val today = todayEpoch()
+        val (from, to) = com.rez.notif.classify.Assistant.periodRange(period, today)
+        val zone = java.time.ZoneId.systemDefault()
+        fun dayOf(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toEpochDay()
+        val hhmm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+        // "برند شخصی"/"شرکت": their own list. "همه": every list that is not a world list.
+        val worldLists = db.todoLists()
+        val ids = when (world) {
+            com.rez.notif.classify.Assistant.BRAND, com.rez.notif.classify.Assistant.COMPANY -> worldLists.filter { it.name == world }.map { it.uid }.toSet()
+            else -> worldLists.filter { it.name !in com.rez.notif.classify.Assistant.WORLDS }.map { it.uid }.toSet()
+        }
+        val all = db.todos().filter { !it.deleted && it.listUid in ids }
+        // Done in the period: a done task's `updated` is when it was ticked.
+        val done = all.filter { it.done && dayOf(it.updated) in from..to }.sortedBy { it.updated }
+        // Open: due in the period, or without a date and not done (carried over).
+        val open = all.filter { !it.done && ((it.due > 0 && dayOf(it.due) in from..to) || (it.due == 0L && period == "امروز")) }.sortedBy { it.due }
+        val notes = db.assistantNotes(100).filter { it.kind == "note" && dayOf(it.time) in from..to && (world == com.rez.notif.classify.Assistant.GENERAL || it.world == world) }.map { it.body }
+        val draft = com.rez.notif.classify.Assistant.buildReport(
+            profile, world, period,
+            done.map { com.rez.notif.classify.Assistant.ReportItem(it.title, true, it.toman, if (it.due > 0) hhmm.format(java.util.Date(it.due)) else "", it.note) },
+            open.map { com.rez.notif.classify.Assistant.ReportItem(it.title, false, it.toman, if (it.due > 0) com.rez.notif.ui.components.fa(com.rez.notif.classify.Jalali.dayMonth(dayOf(it.due))) + " " + hhmm.format(java.util.Date(it.due)) else "", it.note) },
+            notes,
+        )
+        if (polish && aiReady()) assistantPolishReport(profile, world, period, draft) ?: draft else draft
+    }
+
     // ---------- partner (Pro) ----------
 
     /** My summary for the partner: no SMS text, no card or account numbers. */
@@ -1035,13 +1216,17 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
             val spent = v.entries.filter { it.counted && it.out > 0 }
             com.rez.notif.classify.PartnerShare.Snapshot(
                 name = name, made = now,
-                totalRial = Ledger.freshTotal(Ledger.balances(all, now), now),
+                totalRial = Ledger.freshTotal(Ledger.currentBalances(all, now), now),
                 month = month,
                 spentRial = spent.sumOf { it.out },
                 incomeRial = v.entries.filter { it.counted && it.inn > 0 }.sumOf { it.inn },
                 categories = spent.groupBy { it.category ?: "بی‌دسته" }.map { (c, l) -> c to l.sumOf { it.out } }.sortedByDescending { it.second },
                 plans = upcomingPlanNow(45).map { com.rez.notif.classify.PartnerShare.Plan(it.title, it.day, it.toman, it.kind.name) },
                 savings = db.goals().map { com.rez.notif.classify.PartnerShare.Saving(it.title, it.target, it.saved) },
+                // The month's installments and bills ("قسط و قبض‌های من") with this month's paid state.
+                bills = db.myBills().sortedBy { it.day }.map {
+                    com.rez.notif.classify.PartnerShare.Bill(it.title, it.amount, it.day, it.remaining, isPaid(it.id, month))
+                },
             )
         }
     }

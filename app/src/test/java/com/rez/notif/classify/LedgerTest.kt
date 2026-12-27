@@ -177,4 +177,79 @@ class LedgerTest {
         // insurance is neither an installment nor a bill: the app still asks
         assertNull(e.first { it.id == 3L }.category)
     }
+
+    @Test fun currentBalanceMovesWithBalanceLessSpending() {
+        fun e(id: Long, t: Long, account: String, out: Long = 0, inn: Long = 0, bal: Long? = null) =
+            Ledger.Entry(id, t, account, out, inn, bal, Spending.Kind.OTHER_OUT, "", null)
+        val entries = listOf(
+            e(1, 1000, "Mellat 1234", bal = 1_000_000),
+            e(2, 2000, "Mellat 1234", out = 300_000), // Blu notification: no balance printed
+            e(3, 2500, "Mellat 1234", inn = 50_000),
+            e(4, 1500, "Saman", out = 70_000),
+            e(5, 1600, "Saman", bal = 500_000),
+            e(6, 2000, "Saman", out = 10_000),
+        )
+        // Old behaviour: only the printed balances (the home screen used to show these).
+        assertEquals(
+            listOf("Mellat 1234" to 1_000_000L, "Saman" to 500_000L),
+            Ledger.balances(entries, 10_000).map { it.account to it.rial },
+        )
+        // New behaviour: moved by everything that came after the last printed balance.
+        assertEquals(
+            listOf("Mellat 1234" to 750_000L, "Saman" to 490_000L),
+            Ledger.currentBalances(entries, 10_000).map { it.account to it.rial },
+        )
+        // The base time stays the printed balance's time, so freshness is judged the same way.
+        assertEquals(1000L, Ledger.currentBalances(entries, 10_000).first { it.account == "Mellat 1234" }.time)
+        // A newer printed balance takes over: only movements after it count.
+        val newer = entries + Ledger.Entry(7, 3000, "Mellat 1234", 0, 0, 700_000, Spending.Kind.TRANSFER_IN, "", null)
+        assertEquals(700_000L, Ledger.currentBalances(newer, 10_000).first { it.account == "Mellat 1234" }.rial)
+        // No printed balance at all: nothing to show.
+        assertTrue(Ledger.currentBalances(listOf(e(8, 1000, "Blu", out = 5_000)), 10_000).isEmpty())
+    }
+
+    @Test fun suggestsATagAfterThreeSimilarSpendings() {
+        fun e(id: Long, party: String, out: Long = 50_000, category: String? = null, manual: Boolean = false) =
+            Ledger.Entry(id, id * 1000, "Mellat 1234", out, 0, null, Spending.Kind.OTHER_OUT, party, category, "", manual)
+        val entries = listOf(
+            // 3 untagged purchases at the bakery: suggested.
+            e(1, "shop:نانوایی"), e(2, "shop:نانوایی"), e(3, "shop:نانوایی", out = 80_000),
+            // Only 2 at the card: not enough yet.
+            e(4, "card:4521"), e(5, "card:4521"),
+            // 3 at the cafe but one already tagged: only 2 untagged left.
+            e(6, "shop:کافه", category = "سایر"), e(7, "shop:کافه", category = "سایر"), e(8, "shop:کافه", category = "سایر"),
+            // 3 at the grocery, but the user already taught the app that this shop is "خوراک".
+            e(9, "shop:بقالی"), e(10, "shop:بقالی"), e(11, "shop:بقالی"),
+            // 3 at the pharmacy, sorted by the app's own rules ("سلامت"): no need to ask.
+            e(12, "shop:داروخانه", category = "سلامت"), e(13, "shop:داروخانه", category = "سلامت"), e(14, "shop:داروخانه", category = "سلامت"),
+            // 3 that the user already sorted as "سایر": still worth a real tag.
+            e(15, "shop:لوازم"), e(16, "shop:لوازم", category = "سایر"), e(17, "shop:لوازم"),
+            // Hand-entered spending is never suggested.
+            e(18, "shop:دستی", manual = true), e(19, "shop:دستی", manual = true), e(20, "shop:دستی", manual = true),
+            // Money the user said to ignore.
+            e(21, "shop:نادیده"), e(22, "shop:نادیده"), e(23, "shop:نادیده", category = Ledger.IGNORE),
+            // Money coming in is not spending.
+            Ledger.Entry(24, 24_000, "Mellat 1234", 0, 50_000, null, Spending.Kind.TRANSFER_IN, "shop:حقوقی", null),
+            Ledger.Entry(25, 25_000, "Mellat 1234", 0, 50_000, null, Spending.Kind.TRANSFER_IN, "shop:حقوقی", null),
+            Ledger.Entry(26, 26_000, "Mellat 1234", 0, 50_000, null, Spending.Kind.TRANSFER_IN, "shop:حقوقی", null),
+        )
+        val got = Ledger.suggestCategories(entries, learned = mapOf("shop:بقالی" to "خوراک"), tags = mapOf(6L to "تفریح", 18L to "خوراک"), minCount = 3)
+        assertEquals(listOf("shop:نانوایی", "shop:لوازم"), got.map { it.party })
+        val bakery = got[0]
+        assertEquals("نانوایی", bakery.label)
+        assertEquals("نانوایی", bakery.name)
+        assertEquals(3, bakery.count)
+        assertEquals(180_000L, bakery.total)
+        assertEquals(listOf(1L, 2L, 3L), bakery.ids)
+        // More places than needed: biggest count first.
+        val more = entries + listOf(e(30, "shop:میوه"), e(31, "shop:میوه"), e(32, "shop:میوه"), e(33, "shop:میوه"))
+        assertEquals("shop:میوه", Ledger.suggestCategories(more, emptyMap(), emptyMap()).first().party)
+        // A card without a name reads "کارت 4521".
+        assertEquals("کارت 4521", Ledger.partyLabel("card:4521"))
+        assertEquals("نانوایی", Ledger.partyLabel("shop:نانوایی"))
+        assertEquals("", Ledger.partyLabel(""))
+        // Three tagged entries leave nothing to suggest.
+        val tagged = listOf(e(1, "shop:نانوایی"), e(2, "shop:نانوایی"), e(3, "shop:نانوایی"))
+        assertTrue(Ledger.suggestCategories(tagged, emptyMap(), mapOf(1L to "خوراک", 2L to "خوراک", 3L to "خوراک")).isEmpty())
+    }
 }

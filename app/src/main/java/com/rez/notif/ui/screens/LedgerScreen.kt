@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -102,6 +105,11 @@ fun LedgerScreen(nav: Navigator, embedded: Boolean = false) {
     var reading by remember { mutableStateOf<com.rez.notif.data.Item?>(null) }
     var limitFor by remember { mutableStateOf<String?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
+    // Tags of the user's own: made for one entry, for a missing-SMS gap, or from the suggestion card.
+    var newTagForEntry by remember { mutableStateOf<Ledger.Entry?>(null) }
+    var newTagForGap by remember { mutableStateOf<Ledger.Gap?>(null) }
+    var pickSuggestion by remember { mutableStateOf<Ledger.Suggestion?>(null) }
+    var newTagFree by remember { mutableStateOf(false) }
     val exporter = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri ->
@@ -189,11 +197,16 @@ fun LedgerScreen(nav: Navigator, embedded: Boolean = false) {
                             )
                             Text(t("بین ") + shortTime(gap.from) + t(" و ") + shortTime(gap.to) + t(". چی بود؟"), style = MaterialTheme.typography.bodySmall, color = g.textDim)
                             Spacer(Modifier.height(6.dp))
-                            val cats = if (out) v.categories.take(6) else Ledger.INCOME_CATS
+                            // Most used tags first, plus always "قسط و وام" and "قبض" so a missing payment can be named in a tap.
+                            val cats = if (out) {
+                                val top = v.categories.filter { it != com.rez.notif.classify.Installments.CAT_INSTALLMENT && it != com.rez.notif.classify.Installments.CAT_BILL }
+                                (top.take(4) + listOf(com.rez.notif.classify.Installments.CAT_INSTALLMENT, com.rez.notif.classify.Installments.CAT_BILL)).distinct()
+                            } else Ledger.INCOME_CATS
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 cats.forEach { c -> GlassChip(t(c), false, { scope.launch { repo.nameGap(gap, c) } }) }
                                 GlassChip(t("به خودم"), false, { scope.launch { repo.nameGap(gap, Ledger.OWN) } })
                                 GlassChip(t("نادیده بگیر"), false, { scope.launch { repo.nameGap(gap, Ledger.IGNORE) } })
+                                GlassChip(t("+ تگ تازه"), false, { newTagForGap = gap })
                             }
                         }
                     }
@@ -219,6 +232,7 @@ fun LedgerScreen(nav: Navigator, embedded: Boolean = false) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 v.categories.take(5).forEach { c -> GlassChip(t(c), false, { scope.launch { repo.setLedgerCategory(e, c) } }) }
                                 GlassChip(t("به خودم"), false, { scope.launch { repo.setLedgerCategory(e, Ledger.OWN) } })
+                                GlassChip(t("+ تگ تازه"), false, { newTagForEntry = e })
                                 GlassChip(t("بقیه…"), false, { picking = e })
                             }
                         }
@@ -226,6 +240,28 @@ fun LedgerScreen(nav: Navigator, embedded: Boolean = false) {
                 }
                 if (unsorted.size > 8 && !showAll) item {
                     Box(Modifier.padding(horizontal = 16.dp)) { GlassChip(t("همه رو نشون بده"), false, { showAll = true }) }
+                }
+            }
+
+            // Repeating spending without a tag: after several similar ones, remind the user to make a tag for them.
+            if (v.suggestions.isNotEmpty()) {
+                item { SectionTitle(t("پیشنهاد ساخت تگ") + "  ·  " + fa(v.suggestions.size)) }
+                item { Hint(t("چند بار از یه جا خرج کردی و هنوز تگ نداره. با یه تگ، همشون یه‌جا جمع میشن و دفعه بعد خودکار تگ می‌گیرن.")) }
+                v.suggestions.take(5).forEach { s ->
+                    item(key = "sug" + s.party) {
+                        GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp, glow = g.accent.copy(alpha = 0.5f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(s.label, style = MaterialTheme.typography.titleSmall, color = g.text, maxLines = 1)
+                                    Text(
+                                        fa(s.count) + t(" بار") + "  ·  " + toman(s.total) + t("  ·  هنوز تگ نداره"),
+                                        style = MaterialTheme.typography.bodySmall, color = g.textDim, maxLines = 1,
+                                    )
+                                }
+                                GlassChip(t("ساختن تگ «") + s.name + "»", false, { pickSuggestion = s })
+                            }
+                        }
+                    }
                 }
             }
 
@@ -265,6 +301,19 @@ fun LedgerScreen(nav: Navigator, embedded: Boolean = false) {
                             }
                         }
                     }
+                }
+            }
+
+            // The user's own tags
+            item {
+                SectionTitle(t("تگ‌های من") + if (v.customCats.isNotEmpty()) "  ·  " + fa(v.customCats.size) else "") {
+                    GlassChip(t("+ تگ تازه"), false, { newTagFree = true })
+                }
+            }
+            if (v.customCats.isEmpty()) item { Hint(t("دسته‌ی پیشنهادی کافی نیست؟ با «+ تگ تازه» دسته‌ی خودت رو بساز؛ همه‌ی تراکنش‌ها می‌تونن اون رو بگیرن.")) }
+            else item {
+                FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    v.customCats.forEach { c -> GlassChip(t(c) + "  ✕", true, { scope.launch { repo.removeCategory(c) } }) }
                 }
             }
 
@@ -342,8 +391,50 @@ fun LedgerScreen(nav: Navigator, embedded: Boolean = false) {
             onDismiss = { picking = null },
             onPick = { c, learn -> picking = null; scope.launch { repo.setLedgerCategory(e, c, learn) } },
             onDelete = if (e.manual) ({ picking = null; scope.launch { repo.deleteManual(e) } }) else null,
+            onNewTag = { picking = null; newTagForEntry = e; limitFor = null },
+            onRemoveTag = { c -> scope.launch { repo.removeCategory(c) } },
+            customCats = v?.customCats.orEmpty(),
         )
     }
+    if (limitFor == null) newTagForEntry?.let { e ->
+        NewTagDialog(
+            suggested = Ledger.partyLabel(e.party).takeIf { it.isNotBlank() } ?: "",
+            existing = view?.customCats.orEmpty(),
+            onDismiss = { newTagForEntry = null },
+            onCreate = { name -> scope.launch { repo.addCategory(name)?.let { n -> repo.setLedgerCategory(e, n) } } },
+            onDelete = { c -> scope.launch { repo.removeCategory(c) } },
+        )
+    }
+    newTagForGap?.let { gap ->
+        NewTagDialog(
+            suggested = "",
+            existing = view?.customCats.orEmpty(),
+            onDismiss = { newTagForGap = null },
+            onCreate = { name ->
+                scope.launch {
+                    val n = repo.addCategory(name)
+                    if (n != null) repo.nameGap(gap, n)
+                }
+            },
+            onDelete = { c -> scope.launch { repo.removeCategory(c) } },
+        )
+    }
+    pickSuggestion?.let { s ->
+        NewTagDialog(
+            suggested = s.name,
+            existing = view?.customCats.orEmpty(),
+            onDismiss = { pickSuggestion = null },
+            onCreate = { name -> scope.launch { repo.applySuggestion(s, name) } },
+            onDelete = { c -> scope.launch { repo.removeCategory(c) } },
+        )
+    }
+    if (newTagFree) NewTagDialog(
+        suggested = "",
+        existing = view?.customCats.orEmpty(),
+        onDismiss = { newTagFree = false },
+        onCreate = { name -> scope.launch { repo.addCategory(name) } },
+        onDelete = { c -> scope.launch { repo.removeCategory(c) } },
+    )
     reading?.let { item ->
         AddDialog(
             view?.categories ?: Ledger.SPEND_CATS,
@@ -439,20 +530,31 @@ private fun Hint(text: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CategoryDialog(e: Ledger.Entry, cats: List<String>, onDismiss: () -> Unit, onPick: (String, Boolean) -> Unit, onDelete: (() -> Unit)?) {
+private fun CategoryDialog(
+    e: Ledger.Entry, cats: List<String>, onDismiss: () -> Unit, onPick: (String, Boolean) -> Unit, onDelete: (() -> Unit)?,
+    onNewTag: (() -> Unit)? = null, onRemoveTag: ((String) -> Unit)? = null, customCats: List<String> = emptyList(),
+) {
     val g = LocalGlass.current
     var learn by remember { mutableStateOf(e.party.isNotEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(toman(if (e.inn > 0) e.inn else e.out) + "  ·  " + shortTime(e.time)) },
         text = {
-            Column {
+            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 if (e.text.isNotBlank()) Text(e.text, style = MaterialTheme.typography.bodySmall, color = g.textDim, maxLines = 6)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     cats.forEach { c -> GlassChip(t(c), e.category == c, { onPick(c, learn) }) }
                     GlassChip(t("به خودم"), e.category == Ledger.OWN, { onPick(Ledger.OWN, learn) })
                     GlassChip(t("نادیده"), e.category == Ledger.IGNORE, { onPick(Ledger.IGNORE, false) })
+                    if (onNewTag != null) GlassChip(t("+ تگ تازه"), false, { onNewTag() })
+                }
+                if (customCats.isNotEmpty() && onRemoveTag != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(t("تگ‌های خودت (برای حذف بزن):"), style = MaterialTheme.typography.labelMedium, color = g.textDim)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        customCats.forEach { c -> GlassChip(t(c) + "  ✕", false, { onRemoveTag(c) }) }
+                    }
                 }
                 if (e.party.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

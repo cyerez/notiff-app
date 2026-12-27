@@ -58,6 +58,11 @@ sealed interface Screen {
     data object Ledger : Screen
     data object Commitments : Screen
     data class Trip(val id: Long) : Screen
+    /** The work assistant's tasks screen (opened from the calendar's task marks; its own bottom tab is "کارها"). */
+    /** The work assistant. [prefill]: text shared from another app ("send to Tasks") to capture right away. */
+    data class Tasks(val prefill: String = "") : Screen
+    /** The old list manager: make lists, share a list with a team, receive one. Opened from "کارها". */
+    data object TodoLists : Screen
 }
 
 /** Screens asked for from outside the UI tree: a tapped SMS notification, "send message" from another app. */
@@ -142,6 +147,8 @@ fun AppRoot() {
                         Screen.Ledger -> com.rez.notif.ui.screens.LedgerScreen(nav)
                         Screen.Commitments -> com.rez.notif.ui.screens.CommitmentsScreen(nav)
                         is Screen.Trip -> com.rez.notif.ui.screens.TripScreen(screen.id, nav)
+                        is Screen.Tasks -> com.rez.notif.ui.screens.TasksScreen(nav, initialText = screen.prefill)
+                        Screen.TodoLists -> com.rez.notif.ui.screens.TodoListsScreen(nav)
                     }
                 }
             }

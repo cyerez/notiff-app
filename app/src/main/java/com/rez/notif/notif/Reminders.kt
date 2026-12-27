@@ -64,6 +64,7 @@ object Reminders {
         val now = System.currentTimeMillis()
         for ((id, at, repeats) in db.reminders()) {
             if (at > now + 30_000) break
+            if (id == BRIEFING_REM) { fireBriefing(context, at); continue }
             // Below CHEQUE_BASE: cheques. Other negative ids are the user's own bills (Db.bills), not items.
             if (id <= -TODO_BASE) { fireTodo(context, -id - TODO_BASE); continue }
             if (id <= -EVENT_BASE) { fireEvent(context, -id - EVENT_BASE); continue }
@@ -171,6 +172,46 @@ object Reminders {
             db.putReminder(-(CHEQUE_BASE + chequeId), minOf(at + 86_400_000L, q.due), 0)
             arm(context)
         }
+    }
+
+    /** Reminder id of the daily morning briefing (one per day, not tied to any item). */
+    private const val BRIEFING_REM = -9_000_000_000L
+
+    /** Turns the daily morning briefing on/off: today's and overdue tasks at [hour] o'clock every day. */
+    fun scheduleBriefing(context: Context, on: Boolean, hour: Int = 8) {
+        val db = db(context)
+        if (!on) { db.removeReminder(BRIEFING_REM); arm(context); return }
+        val now = System.currentTimeMillis()
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = now
+            set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23)); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= now) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        db.putReminder(BRIEFING_REM, cal.timeInMillis, 0)
+        arm(context)
+    }
+
+    private fun fireBriefing(context: Context, at: Long) {
+        val db = db(context)
+        val next = Calendar.getInstance().apply {
+            timeInMillis = at
+            add(Calendar.DAY_OF_YEAR, 1); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val now = System.currentTimeMillis()
+        db.putReminder(BRIEFING_REM, if (next > now) next else now + 86_400_000L, 0)
+        val today = java.time.LocalDate.now().toEpochDay()
+        fun dayOf(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+        val due = db.todos().filter { !it.done && !it.deleted && it.due > 0 }.filter { dayOf(it.due) <= today }
+            .sortedWith(compareByDescending<com.rez.notif.classify.Todos.Todo> { it.priority }.thenBy { it.due })
+        val overdue = due.count { dayOf(it.due) < today }
+        val todayOnly = due.size - overdue
+        val text = if (due.isEmpty()) t("امروز کارِ سررسیدداری نداری 🎉") else buildString {
+            append(t("امروز: ")).append(com.rez.notif.ui.components.fa(todayOnly.toString())).append(" ").append(t("کار"))
+            if (overdue > 0) append("  ·  ").append(t("عقب‌افتاده: ")).append(com.rez.notif.ui.components.fa(overdue.toString()))
+            append("  ·  ").append(due.take(3).joinToString("، ") { it.title })
+            if (due.size > 3) append(" …")
+        }
+        post(context, 90_000, t("برنامه امروز"), text, null)
     }
 
     /** Reminder ids for to-dos: -(TODO_BASE + todo id), below the event ids. */

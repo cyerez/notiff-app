@@ -41,4 +41,63 @@ class TodosTest {
         assertTrue(txt.contains("☐ نون"))
         assertTrue(txt.contains("☑ شیر  ·  علی"))
     }
+
+    @Test fun repeatAndPrioritySurviveTheSharedFile() {
+        val todos = listOf(t("a", "گزارش هفتگی", 5).copy(repeat = Todos.REPEAT_WEEKLY, priority = Todos.PRIORITY_URGENT))
+        val back = Todos.decode(Todos.encode(listOf(list), todos, "رضا"))!!
+        assertEquals(Todos.REPEAT_WEEKLY, back.todos.single().repeat)
+        assertEquals(Todos.PRIORITY_URGENT, back.todos.single().priority)
+        // A file from the older version (no repeat/priority columns) still opens with defaults.
+        val old = Records.encode(
+            listOf(
+                listOf("shakhegav-todos", "1", "سارا"),
+                listOf("list", "L1", "کار", "123", "1"),
+                listOf("todo", "x", "L1", "نون", "0", "0", "0", "0", "", "", "1", "0"),
+            ),
+        )
+        val s = Todos.decode(old)!!
+        assertEquals("", s.todos.single().repeat)
+        assertEquals(Todos.PRIORITY_NONE, s.todos.single().priority)
+        assertEquals("نون", s.todos.single().title)
+    }
+
+    @Test fun nextRepeatMovesTheDate() {
+        val mon = Jalali.toEpochDay(1405, 9, 16) // Monday
+        assertEquals(mon + 1, Todos.nextRepeatDay(mon, Todos.REPEAT_DAILY, mon))
+        assertEquals(mon + 7, Todos.nextRepeatDay(mon, Todos.REPEAT_WEEKLY, mon))
+        assertEquals(Jalali.toEpochDay(1405, 10, 16), Todos.nextRepeatDay(mon, Todos.REPEAT_MONTHLY, mon))
+        // Ticked late: the next one is never in the past.
+        assertEquals(mon + 1, Todos.nextRepeatDay(mon - 5, Todos.REPEAT_DAILY, mon))
+        assertEquals(mon + 1, Todos.nextRepeatDay(mon - 20, Todos.REPEAT_WEEKLY, mon))
+        // Monthly on the 31st clamps to the shorter month.
+        val m31 = Jalali.toEpochDay(1405, 6, 31)
+        assertEquals(Jalali.toEpochDay(1405, 7, 30), Todos.nextRepeatDay(m31, Todos.REPEAT_MONTHLY, m31))
+        // The copy: new uid, open, same hour, reminder moves with it; seconds of a non-repeating task is null.
+        val due = 1_800_000_000_000L
+        val task = t("a", "ورزش", 1).copy(due = due, remindAt = due + 1, repeat = Todos.REPEAT_DAILY, done = true, priority = Todos.PRIORITY_HIGH)
+        val day = java.time.Instant.ofEpochMilli(due).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+        val next = Todos.nextOccurrence(task, day, { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() }, 42)!!
+        assertTrue(next.uid != task.uid)
+        assertTrue(!next.done)
+        assertEquals(due + 86_400_000L, next.due)
+        assertEquals(due + 86_400_000L, next.remindAt)
+        assertEquals(Todos.REPEAT_DAILY, next.repeat)
+        assertEquals(Todos.PRIORITY_HIGH, next.priority)
+        assertEquals(42L, next.updated)
+        assertNull(Todos.nextOccurrence(task.copy(repeat = ""), day, { it / 86_400_000L }))
+    }
+
+    @Test fun sortsByPriorityAndSearches() {
+        val urgent = t("u", "گزارش فروش", 1).copy(priority = Todos.PRIORITY_URGENT)
+        val high = t("h", "جلسه", 1).copy(priority = Todos.PRIORITY_HIGH)
+        val dated = t("d", "خرید نان", 1).copy(due = 100L)
+        val undated = t("n", "ایده", 1)
+        assertEquals(listOf("u", "h", "d", "n"), Todos.sortByPriority(listOf(undated, dated, high, urgent)).map { it.uid })
+        assertEquals(listOf("h"), Todos.search(listOf(urgent, high, dated, undated), "جلسه").map { it.uid })
+        assertEquals(listOf("u"), Todos.search(listOf(urgent, high, dated), "فروش").map { it.uid })
+        assertEquals(4, Todos.search(listOf(urgent, high, dated, undated), "  ").size)
+        // Deleted tasks never show up in search results.
+        assertEquals(0, Todos.search(listOf(urgent, undated.copy(deleted = true)), "ایده").size)
+        assertEquals(1, Todos.search(listOf(urgent, undated), "ایده").size)
+    }
 }

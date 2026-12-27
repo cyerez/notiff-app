@@ -60,6 +60,12 @@ class MainActivity : ComponentActivity() {
             OpenRequests.open(Screen.Ocr(uri.toString()))
             return
         }
+        // Text shared from another app (a message, a note, a browser page) → the work assistant reads it as a task.
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/plain") == true) {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return
+            OpenRequests.open(Screen.Tasks(prefill = text.trim().take(1500)))
+            return
+        }
         if (intent.action == Intent.ACTION_SENDTO || intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW) {
             val to = HeadlessSmsSendService.recipients(intent.data).firstOrNull() ?: return
             val draft = intent.getStringExtra("sms_body") ?: intent.getStringExtra(Intent.EXTRA_TEXT) ?: ""

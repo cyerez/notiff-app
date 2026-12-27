@@ -98,7 +98,7 @@ fun PartnerScreen(nav: Navigator) {
             item {
                 GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                     Text(
-                        t("یه فایل رمزدار از خلاصه‌ی پولت می‌سازی (موجودی کل، خرج این ماه به تفکیک دسته، قسط‌ها و برنامه‌های پیش رو، قلک‌ها) و برای پارتنرت می‌فرستی؛ اون با همین اپ و همون رمز بازش می‌کنه. متن پیامک‌ها، شماره کارت و حساب توش نیست."),
+                        t("یه فایل رمزدار از خلاصه‌ی پولت می‌سازی (موجودی کل، خرج این ماه به تفکیک دسته، قسط و قبض‌های این ماه با وضعیت پرداخت، برنامه‌های پیش رو، قلک‌ها) و برای پارتنرت می‌فرستی؛ اون با همین اپ و همون رمز بازش می‌کنه. متن پیامک‌ها، شماره کارت و حساب توش نیست."),
                         style = MaterialTheme.typography.bodySmall, color = g.textDim,
                     )
                 }
@@ -153,6 +153,24 @@ fun PartnerScreen(nav: Navigator) {
                                 Row(Modifier.padding(top = 3.dp)) {
                                     Text(t(c), style = MaterialTheme.typography.bodySmall, color = g.text, modifier = Modifier.weight(1f))
                                     Text(toman(r), style = MaterialTheme.typography.bodySmall, color = g.textDim)
+                                }
+                            }
+                        }
+                        if (p.bills.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(t("قسط و قبض این ماه"), style = MaterialTheme.typography.labelLarge, color = g.text)
+                            Text(
+                                t("پرداخت‌شده: ") + toman(p.paidToman * 10) + "  ·  " + t("مونده: ") + toman(p.unpaidToman * 10),
+                                style = MaterialTheme.typography.labelSmall, color = g.textDim,
+                            )
+                            p.bills.take(10).forEach { b ->
+                                Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        (if (b.paid) "✓ " else "○ ") + b.title + "  ·  " + t("روز ") + fa(b.day.toString()),
+                                        style = MaterialTheme.typography.bodySmall, color = if (b.paid) g.textDim else g.text,
+                                        modifier = Modifier.weight(1f), maxLines = 1,
+                                    )
+                                    Text(toman(b.toman * 10), style = MaterialTheme.typography.bodySmall, color = if (b.paid) g.moneyIn else g.moneyOut)
                                 }
                             }
                         }

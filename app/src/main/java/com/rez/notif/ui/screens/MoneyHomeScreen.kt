@@ -161,6 +161,8 @@ fun MoneyHomeScreen(nav: Navigator) {
     val chipAt = remember { mutableMapOf<String, androidx.compose.ui.geometry.Offset>() }
     var refreshing by remember { mutableStateOf(false) }
     var pricesVersion by remember { mutableStateOf(0) }
+    // The unsorted spending the user wants a new tag for (the tag is made and the entry is put in it).
+    var newTagFor by remember { mutableStateOf<Ledger.Entry?>(null) }
     val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
 
     /** Sorts a spending; with motion a coin flies into the chip first and the card glides out. */
@@ -215,7 +217,7 @@ fun MoneyHomeScreen(nav: Navigator) {
         item {
             Box(Modifier.appear(i0, quiet())) {
                 if (midnight) Column {
-                    HomeTopRow()
+                    HomeTopRow(onSettings = { nav.go(Screen.Settings) })
                     // The main card and the bank cards are one deck, like playing cards; swipe to go through them.
                     val count = 1 + (v?.balances?.size ?: 0)
                     CardDeck(count, height = 300.dp) { i ->
@@ -271,6 +273,8 @@ fun MoneyHomeScreen(nav: Navigator) {
                             Box(Modifier.onGloballyPositioned { chipAt[k] = it.boundsInWindow().center }) {
                                 GlassChip(t("به خودم"), false, { sort(e, Ledger.OWN, k) })
                             }
+                            // A tag of the user's own: made on the spot when none of the suggestions fits.
+                            GlassChip(t("+ تگ تازه"), false, { newTagFor = e })
                         }
                     }
                 }
@@ -284,7 +288,7 @@ fun MoneyHomeScreen(nav: Navigator) {
         if (todos.isNotEmpty()) {
             item(key = "todot") { Box(Modifier.animateItem()) { SectionTitle(t("کارهای امروز") + "  ·  " + fa(todos.size)) } }
             item(key = "todos") {
-                GlassCard(Modifier.animateItem().fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp, onClick = { nav.go(Screen.Calendar()) }) {
+                GlassCard(Modifier.animateItem().fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp, onClick = { currentTab.value = HomeTab.TASKS }) {
                     todos.take(5).forEach { td ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(
@@ -327,6 +331,24 @@ fun MoneyHomeScreen(nav: Navigator) {
         }
     }
     CoinFlightLayer(flight) { flight = null }
+    }
+
+    val vTag = view
+    newTagFor?.let { e ->
+        val custom = vTag?.categories.orEmpty().filter { it !in Ledger.SPEND_CATS && it !in Ledger.INCOME_CATS }
+        val suggested = Ledger.partyLabel(e.party).takeIf { it.isNotBlank() } ?: ""
+        NewTagDialog(
+            suggested = suggested,
+            existing = custom,
+            onDismiss = { newTagFor = null },
+            onCreate = { name ->
+                scope.launch {
+                    val n = repo.addCategory(name)
+                    if (n != null) repo.setLedgerCategory(e, n)
+                }
+            },
+            onDelete = { c -> scope.launch { repo.removeCategory(c) } },
+        )
     }
 }
 

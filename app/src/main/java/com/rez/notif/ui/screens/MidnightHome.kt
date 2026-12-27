@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -68,9 +69,9 @@ import com.rez.notif.ui.theme.LocalGlass
  */
 
 
-/** Top of the home: the cow and the name, and the support coin opposite them. */
+/** Top of the home: the cow and the name, the guide ("!") and the settings gear next to them, and the support coin opposite. */
 @Composable
-fun HomeTopRow() {
+fun HomeTopRow(onSettings: (() -> Unit)? = null) {
     val g = LocalGlass.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Image(painterResource(R.drawable.cow_cut), null, Modifier.size(34.dp))
@@ -78,7 +79,11 @@ fun HomeTopRow() {
         Text(t("شاخ گاو"), color = g.text, fontFamily = Lalezar, fontSize = 22.sp)
         Spacer(Modifier.weight(1f))
         com.rez.notif.ui.components.HelpButton(t("شاخ گاو"))
-        Spacer(Modifier.width(8.dp))
+        if (onSettings != null) {
+            Spacer(Modifier.width(2.dp))
+            com.rez.notif.ui.components.IconBubble(androidx.compose.material.icons.Icons.Rounded.Settings, onSettings)
+        }
+        Spacer(Modifier.width(4.dp))
         // Top-left (opposite the cow): support the app.
         DonateCoin()
     }

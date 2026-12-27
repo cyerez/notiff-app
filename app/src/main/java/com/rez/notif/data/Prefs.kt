@@ -80,6 +80,15 @@ data class Settings(
     val unpaidBills: Set<String> = emptySet(),
     /** One-time cleanup ran: SMS stored before the app became a money manager are hidden. */
     val smsPruned: Boolean = false,
+    /** Work assistant (Pro): the AI provider used for the onboarding interview and smarter task capture. Off = offline rules only. */
+    val aiOn: Boolean = false,
+    /** OpenAI-compatible chat completions base URL, e.g. https://api.openai.com/v1 or a proxy. */
+    val aiBaseUrl: String = "https://api.openai.com/v1",
+    val aiKey: String = "",
+    val aiModel: String = "gpt-4o-mini",
+    /** Morning briefing: one notification a day with today's tasks and the overdue ones. */
+    val briefingOn: Boolean = false,
+    val briefingHour: Int = 8,
 )
 
 /** When the fingerprint lock comes back after unlocking once. */
@@ -125,6 +134,12 @@ class Prefs(context: Context) {
         paidBills = sp.getStringSet("paidBills", emptySet())?.toSet() ?: emptySet(),
         unpaidBills = sp.getStringSet("unpaidBills", emptySet())?.toSet() ?: emptySet(),
         smsPruned = sp.getBoolean("smsPruned", false),
+        aiOn = sp.getBoolean("aiOn", false),
+        aiBaseUrl = sp.getString("aiBaseUrl", "https://api.openai.com/v1").orEmpty(),
+        aiKey = sp.getString("aiKey", "").orEmpty(),
+        aiModel = sp.getString("aiModel", "gpt-4o-mini").orEmpty(),
+        briefingOn = sp.getBoolean("briefingOn", false),
+        briefingHour = sp.getInt("briefingHour", 8).coerceIn(0, 23),
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -157,6 +172,12 @@ class Prefs(context: Context) {
             .putStringSet("paidBills", s.paidBills)
             .putStringSet("unpaidBills", s.unpaidBills)
             .putBoolean("smsPruned", s.smsPruned)
+            .putBoolean("aiOn", s.aiOn)
+            .putString("aiBaseUrl", s.aiBaseUrl)
+            .putString("aiKey", s.aiKey)
+            .putString("aiModel", s.aiModel)
+            .putBoolean("briefingOn", s.briefingOn)
+            .putInt("briefingHour", s.briefingHour)
             .apply()
         I18n.lang = s.language
         _state.value = s

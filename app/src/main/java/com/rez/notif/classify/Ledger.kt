@@ -324,6 +324,63 @@ object Ledger {
             .map { (a, l) -> l.maxBy { it.time }.let { Balance(a, it.balance!!, it.time) } }
             .sortedByDescending { it.rial }
 
+    /**
+     * Current balance of each account: the newest printed balance, moved by the money movements that came after it
+     * without a balance of their own (e.g. a Blu notification for a purchase). This is the balance the home screen and
+     * the partner summary show, so they never lag behind the ledger waiting for the next SMS with a balance.
+     */
+    fun currentBalances(entries: List<Entry>, now: Long, maxAgeMs: Long = 120L * 86_400_000L): List<Balance> {
+        val base = balances(entries, now, maxAgeMs)
+        if (base.isEmpty()) return base
+        return base.map { b ->
+            val delta = entries.filter { it.account == b.account && it.time > b.time && it.balance == null }
+                .sumOf { it.inn - it.out }
+            if (delta == 0L) b else b.copy(rial = b.rial + delta)
+        }.sortedByDescending { it.rial }
+    }
+
+    // ---------- suggested tags (categories the user may want to make) ----------
+
+    /** Repeating spending at the same place that has no user category yet: a good moment to suggest making a tag. */
+    data class Suggestion(
+        /** "shop:..." or "card:..." as in [Entry.party]. */
+        val party: String,
+        /** What the user sees: the shop name or "کارت ۴۵۲۱". */
+        val label: String,
+        val count: Int,
+        /** Total spending (rial). */
+        val total: Long,
+        /** The entries this suggestion covers. */
+        val ids: List<Long>,
+        /** A ready name for the new tag. */
+        val name: String,
+    )
+
+    /** A readable name for a party ("shop:x" -> "x", "card:4521" -> "کارت 4521"). */
+    fun partyLabel(party: String): String = when {
+        party.startsWith("shop:") -> party.removePrefix("shop:")
+        party.startsWith("card:") -> "کارت " + party.removePrefix("card:")
+        else -> party
+    }
+
+    /**
+     * Places that spent money [minCount] times or more but still have no category the user chose: not tagged by id,
+     * not learned for the party/shop, and not sorted by the app's own rules (only unsorted or "سایر" counts).
+     * Sorting by count, biggest first. Used to remind the user to make a tag for them.
+     */
+    fun suggestCategories(entries: List<Entry>, learned: Map<String, String>, tags: Map<Long, String>, minCount: Int = 3): List<Suggestion> {
+        val groups = entries.filter { e ->
+            e.out > 0 && !e.manual && !e.isOwn && e.counted && e.party.isNotEmpty() &&
+                e.id !in tags && e.party !in learned &&
+                (e.category == null || e.category == "سایر")
+        }.groupBy { it.party }
+        return groups.mapNotNull { (party, list) ->
+            if (list.size < minCount) return@mapNotNull null
+            val label = partyLabel(party).trim().ifEmpty { party }
+            Suggestion(party, label, list.size, list.sumOf { it.out }, list.map { it.id }, label.take(20))
+        }.sortedWith(compareByDescending<Suggestion> { it.count }.thenByDescending { it.total })
+    }
+
     /** Spending (rial) per category this month that is not a fixed cost. */
     fun variableSpent(s: Summary): Long = s.byCategory.filter { it.first !in FIXED_CATS }.sumOf { it.second }
 }
