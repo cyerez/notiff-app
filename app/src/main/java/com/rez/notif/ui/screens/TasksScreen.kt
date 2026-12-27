@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Summarize
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +78,7 @@ import com.rez.notif.NotifApp
 import com.rez.notif.classify.Assistant
 import com.rez.notif.classify.Jalali
 import com.rez.notif.classify.Todos
+import com.rez.notif.data.AiClient
 import com.rez.notif.data.ProStore
 import com.rez.notif.data.Repository
 import com.rez.notif.i18n.t
@@ -686,15 +688,20 @@ private fun valueOf(p: Assistant.Profile, step: Int): String = when (Assistant.S
 }
 
 /** Pro: connect an OpenAI-compatible AI provider (URL, key, model). Off by default; only used when turned on. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AiDialog(repo: Repository, onClose: () -> Unit, onOpenPro: () -> Unit) {
     val g = LocalGlass.current
     val s by repo.prefs.state.collectAsState()
+    val scope = rememberCoroutineScope()
     val isPro = ProStore.isPro
     var on by remember { mutableStateOf(s.aiOn) }
     var base by remember { mutableStateOf(s.aiBaseUrl) }
     var key by remember { mutableStateOf(s.aiKey) }
     var model by remember { mutableStateOf(s.aiModel) }
+    var testing by remember { mutableStateOf(false) }
+    var check by remember { mutableStateOf<AiClient.CheckResult?>(null) }
+    val aban = AiClient.isAban(base)
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(t("هوش مصنوعی دستیار")) },
@@ -711,25 +718,62 @@ private fun AiDialog(repo: Repository, onClose: () -> Unit, onOpenPro: () -> Uni
                         }
                         HigSwitch(on, { on = it })
                     }
-                    OutlinedTextField(base, { base = it.take(200) }, label = { Text(t("آدرس API (سازگار با OpenAI)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GlassChip(t("آبان AI"), aban, {
+                            base = AiClient.ABAN_BASE
+                            if (model.isBlank() || model == AiClient.DEFAULT_MODEL) model = AiClient.ABAN_MODEL
+                            check = null
+                        })
+                        GlassChip(t("OpenAI"), AiClient.isOpenAi(base), {
+                            base = AiClient.DEFAULT_BASE
+                            if (model == AiClient.ABAN_MODEL || model.isBlank()) model = AiClient.DEFAULT_MODEL
+                            check = null
+                        })
+                    }
+                    OutlinedTextField(base, { base = it.take(200); check = null }, label = { Text(t("آدرس API (سازگار با OpenAI)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (aban) Text(t("آدرس آبان AI: https://api.aban.ai/v1 — کلیدت رو از پنل aban.ai بساز."), style = MaterialTheme.typography.labelSmall, color = g.textDim)
                     OutlinedTextField(
-                        key, { key = it.take(300) }, label = { Text(t("کلید API")) }, singleLine = true,
+                        key, { key = it.take(300); check = null }, label = { Text(t("کلید API")) }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(model, { model = it.take(80) }, label = { Text(t("نام مدل")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(model, { model = it.take(80); check = null }, label = { Text(t("نام مدل")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AiClient.MODEL_PRESETS.forEach { m ->
+                            GlassChip(m, model.trim() == m, { model = m; check = null })
+                        }
+                    }
+                    GlassButton(
+                        if (testing) t("در حال تست…") else t("تست اتصال"),
+                        primary = false, icon = Icons.Rounded.Wifi,
+                        enabled = !testing && key.isNotBlank() && base.isNotBlank() && model.isNotBlank(),
+                        onClick = {
+                            testing = true; check = null
+                            scope.launch {
+                                check = runCatching { repo.testAi(base, key, model) }.getOrElse { AiClient.CheckResult(false, AiClient.Problem.OTHER, detail = it.message.orEmpty()) }
+                                testing = false
+                            }
+                        },
+                    )
+                    check?.let { r ->
+                        Text(
+                            if (r.ok) t("اتصال برقرار شد! جواب سرور: ") + r.answer else t("اتصال برقرار نشد: ") + aiProblemText(r),
+                            style = MaterialTheme.typography.bodySmall, color = if (r.ok) g.moneyIn else g.moneyOut,
+                        )
+                    }
                     Text(t("متن پیامک‌ها و تراکنش‌ها هرگز فرستاده نمی‌شه؛ فقط متن یادداشت‌ها و کارهایی که خودت می‌نویسی، وقتی هوش مصنوعی روشنه."), style = MaterialTheme.typography.labelSmall, color = g.textDim)
                 }
             }
         },
         confirmButton = {
             if (isPro) TextButton(onClick = {
+                val fixedBase = AiClient.normalizeBase(base)
                 repo.prefs.update {
                     it.copy(
                         aiOn = on,
-                        aiBaseUrl = base.trim().ifBlank { "https://api.openai.com/v1" },
+                        aiBaseUrl = fixedBase,
                         aiKey = key.trim(),
-                        aiModel = model.trim().ifBlank { "gpt-4o-mini" },
+                        aiModel = model.trim().ifBlank { if (AiClient.isAban(fixedBase)) AiClient.ABAN_MODEL else AiClient.DEFAULT_MODEL },
                     )
                 }
                 onClose()
@@ -737,6 +781,24 @@ private fun AiDialog(repo: Repository, onClose: () -> Unit, onOpenPro: () -> Uni
         },
         dismissButton = { TextButton(onClick = onClose) { Text(t("بستن")) } },
     )
+}
+
+/** A Persian sentence for a failed connection test (the key itself is never shown or sent anywhere else). */
+@Composable
+private fun aiProblemText(r: AiClient.CheckResult): String {
+    val tail = if (r.detail.isNotBlank()) " (" + r.detail.take(120) + ")" else ""
+    return when (r.problem) {
+        AiClient.Problem.EMPTY -> t("آدرس API یا کلید API خالیه.")
+        AiClient.Problem.AUTH -> t("کلید API قبول نشد (401/403). کلید رو دوباره از پنل سرویس کپی کن.")
+        AiClient.Problem.NOT_FOUND -> t("آدرس API یا نام مدل پیدا نشد (404). آدرس پایه باید مثل https://api.aban.ai/v1 باشه.")
+        AiClient.Problem.RATE -> t("اعتبار کلید تمام شده یا تعداد درخواست‌ها زیاده (429).")
+        AiClient.Problem.BAD_REQUEST -> t("سرور درخواست رو قبول نکرد (400).") + tail
+        AiClient.Problem.SERVER -> t("سرور سرویس خطا داد (5xx). کمی بعد دوباره امتحان کن.")
+        AiClient.Problem.TIMEOUT -> t("سرور جواب نداد؛ وقت تمام شد. اینترنت یا آدرس API رو چک کن.")
+        AiClient.Problem.NETWORK -> t("به سرور وصل نشد؛ اینترنت یا آدرس API رو چک کن.") + tail
+        AiClient.Problem.EMPTY_ANSWER -> t("سرور وصل شد ولی جواب خالی برگشت؛ شاید نام مدل اشتباهه.") + tail
+        else -> t("خطای نامشخص: ") + r.detail.take(160)
+    }
 }
 
 /** Shows a generated work report: copy, share, polish with AI, or keep it in the assistant's memory. */

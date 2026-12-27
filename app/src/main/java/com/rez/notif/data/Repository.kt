@@ -1111,6 +1111,11 @@ class Repository(private val context: Context, private val db: Db, val prefs: Pr
         return s.aiOn && ProStore.isPro && s.aiKey.isNotBlank() && s.aiBaseUrl.isNotBlank()
     }
 
+    /** The "test connection" button of the AI dialog: tries the typed address/key/model with one tiny message. */
+    suspend fun testAi(baseUrl: String, apiKey: String, model: String): AiClient.CheckResult = withContext(Dispatchers.IO) {
+        AiClient.check(baseUrl, apiKey, model)
+    }
+
     /** One AI chat call; null on any failure (the app then falls back to its offline rules). */
     suspend fun aiAsk(system: String, msgs: List<AiClient.Msg>, maxTokens: Int = 400): String? = withContext(Dispatchers.IO) {
         if (!aiReady()) return@withContext null
