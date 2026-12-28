@@ -292,12 +292,13 @@ internal fun TodoRow(td: Todos.Todo, color: Color, modifier: Modifier, onTick: (
                     color = if (td.done) g.textDim else g.text,
                     textDecoration = if (td.done) TextDecoration.LineThrough else null,
                 )
+                // Priority and repeat first so a long note preview never pushes them off the line.
                 val bits = listOfNotNull(
-                    td.due.takeIf { it > 0 }?.let { (if (td.remindAt > 0) "⏰ " else "") + todoWhen(it) },
                     when (td.priority) { Todos.PRIORITY_URGENT -> "‼️ " + t("فوری"); Todos.PRIORITY_HIGH -> "❗ " + t("مهم"); else -> null },
                     if (td.repeat.isNotEmpty()) "🔁 " + t(repeatLabel(td.repeat)) else null,
+                    td.due.takeIf { it > 0 }?.let { (if (td.remindAt > 0) "⏰ " else "") + todoWhen(it) },
                     td.assignee.takeIf { it.isNotBlank() }?.let { "👤 $it" },
-                    td.note.takeIf { it.isNotBlank() }?.take(30),
+                    td.note.takeIf { it.isNotBlank() }?.take(24),
                 )
                 if (bits.isNotEmpty()) Text(bits.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall, color = if (overdue) g.moneyOut else g.textDim, maxLines = 1)
             }

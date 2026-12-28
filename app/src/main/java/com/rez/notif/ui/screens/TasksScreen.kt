@@ -200,7 +200,10 @@ fun TasksScreen(nav: Navigator, embedded: Boolean = false, initialText: String =
             val uid = repo.worldListUid(p.world)
             val dueMs = p.dueDay?.let { millisOf(it, p.hour ?: 9) } ?: 0L
             val remindAt = if (p.remind && dueMs > 0) dueMs else 0L
-            val note = p.detail.trim()
+            // The full note (with all the details the user said) stays in the assistant's memory; the task's own
+            // note is kept only when it adds something the title does not already say.
+            // Compare normalized (Persian/Latin digits, half-space) so "ساعت ۹" and "ساعت 9" count as the same text.
+            val note = p.detail.trim().takeIf { Assistant.norm(it) != Assistant.norm(title) }.orEmpty()
             repo.saveTodo(
                 Todos.Todo(
                     uid = Todos.newUid(), listUid = uid, title = title, due = dueMs, remindAt = remindAt,
@@ -361,7 +364,8 @@ fun TasksScreen(nav: Navigator, embedded: Boolean = false, initialText: String =
                         if (pr.dueDay != null) {
                             Spacer(Modifier.height(6.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(8, 10, 12, 15, 18, 21).forEach { h ->
+                                // The hour the note named (e.g. "ساعت ۹") is shown selected too, not only the preset chips.
+                                (listOf(8, 10, 12, 15, 18, 21) + listOfNotNull(pr.hour).filter { it !in listOf(8, 10, 12, 15, 18, 21) }).sorted().forEach { h ->
                                     GlassChip(t("ساعت ") + fa(h.toString()), pr.hour == h, { parsed = pr.copy(hour = h) })
                                 }
                             }
@@ -403,8 +407,11 @@ fun TasksScreen(nav: Navigator, embedded: Boolean = false, initialText: String =
                                     Column(Modifier.weight(1f)) {
                                         Text(td.title, style = MaterialTheme.typography.bodyLarge, color = g.text, maxLines = 1)
                                         Text(
-                                            listOf(listName, todoWhen(td.due), td.note.take(30).takeIf { it.isNotBlank() }.orEmpty())
-                                                .filter { it.isNotBlank() }.joinToString("  ·  "),
+                                            listOf(
+                                                when (td.priority) { Todos.PRIORITY_URGENT -> "‼️ " + t("فوری"); Todos.PRIORITY_HIGH -> "❗ " + t("مهم"); else -> "" },
+                                                if (td.repeat.isNotEmpty()) "🔁 " + t(repeatLabel(td.repeat)) else "",
+                                                listName, todoWhen(td.due), td.note.take(24),
+                                            ).filter { it.isNotBlank() }.joinToString("  ·  "),
                                             style = MaterialTheme.typography.labelSmall, color = g.textDim, maxLines = 1,
                                         )
                                     }
