@@ -172,6 +172,47 @@ fun ProScreen(nav: Navigator) {
     }
 }
 
+/**
+ * The hidden place: a small dialog for a secret code ("GAU-XXXX-XXXX-XXXX-XXXX"). Opened by tapping the cow logo on
+ * the home page 7 times quickly (or the version line in Settings). Codes are checked offline against their SHA-256;
+ * a valid one turns Pro on for this phone.
+ */
+@Composable
+fun SecretProDialog(onDismiss: () -> Unit) {
+    val g = LocalGlass.current
+    val context = LocalContext.current
+    var code by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var ok by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("کد ویژه")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(t("کد ویژه‌ی «شاخ گاو حرفه‌ای» رو اینجا بچسبون."), style = MaterialTheme.typography.bodySmall, color = g.textDim)
+                OutlinedTextField(
+                    code, { code = it.take(60); msg = null }, label = { Text(t("کد ویژه")) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                msg?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (ok) g.moneyIn else g.moneyOut) }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(enabled = code.isNotBlank(), onClick = {
+                val id = ProStore.enterSecret(context, code)
+                if (id != null) {
+                    ok = true
+                    msg = t("باز شد! شاخ گاو حرفه‌ای فعاله 🎉") + "  ·  " + id
+                } else {
+                    ok = false
+                    msg = t("این کد ویژه درست نیست.")
+                }
+            }) { Text(t("فعال کردن")) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(t("بستن")) } },
+    )
+}
+
 @Composable
 private fun Step(n: Int, title: String, hint: String) {
     val g = LocalGlass.current

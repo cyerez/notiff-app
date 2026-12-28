@@ -73,8 +73,16 @@ import com.rez.notif.ui.theme.LocalGlass
 @Composable
 fun HomeTopRow(onSettings: (() -> Unit)? = null) {
     val g = LocalGlass.current
+    // Hidden place: 7 quick taps on the cow logo open the secret Pro-code dialog.
+    var showSecret by remember { mutableStateOf(false) }
+    val taps = remember { com.rez.notif.classify.Pro.TapCounter(7, 3000L) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Image(painterResource(R.drawable.cow_cut), null, Modifier.size(34.dp))
+        Image(
+            painterResource(R.drawable.cow_cut), null,
+            Modifier.size(34.dp).clickable(androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
+                if (taps.tap(System.currentTimeMillis())) showSecret = true
+            },
+        )
         Spacer(Modifier.width(8.dp))
         Text(t("شاخ گاو"), color = g.text, fontFamily = Lalezar, fontSize = 22.sp)
         Spacer(Modifier.weight(1f))
@@ -87,6 +95,7 @@ fun HomeTopRow(onSettings: (() -> Unit)? = null) {
         // Top-left (opposite the cow): support the app.
         DonateCoin()
     }
+    if (showSecret) SecretProDialog { showSecret = false }
 }
 
 @Composable

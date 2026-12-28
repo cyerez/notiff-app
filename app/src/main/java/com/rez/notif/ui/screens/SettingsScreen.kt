@@ -230,8 +230,13 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
             if (com.rez.notif.data.ProStore.isPro) {
                 Text(t("شاخ گاو حرفه‌ای فعاله ✓"), style = MaterialTheme.typography.titleSmall, color = g.moneyIn)
                 val id = com.rez.notif.classify.Pro.licenseId(com.rez.notif.data.ProStore.license)
+                val secretId = com.rez.notif.classify.Pro.secretId(com.rez.notif.data.ProStore.secret)
                 Text(
-                    if (id != null) t("لایسنس: ") + id else t("با ایمیل گوگل: ") + com.rez.notif.data.ProStore.email,
+                    when {
+                        id != null -> t("لایسنس: ") + id
+                        secretId != null -> t("کد ویژه: ") + secretId
+                        else -> t("با ایمیل گوگل: ") + com.rez.notif.data.ProStore.email
+                    },
                     style = MaterialTheme.typography.bodySmall, color = g.textDim,
                 )
             } else {

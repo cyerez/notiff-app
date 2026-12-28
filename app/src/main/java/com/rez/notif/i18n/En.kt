@@ -1295,5 +1295,10 @@ internal object En {
         "به سرور وصل نشد؛ اینترنت یا آدرس API رو چک کن." to "Could not reach the server; check the internet or the API address.",
         "سرور وصل شد ولی جواب خالی برگشت؛ شاید نام مدل اشتباهه." to "The server was reached but the answer was empty; maybe the model name is wrong.",
         "خطای نامشخص: " to "Unknown error: ",
+        "کد ویژه" to "Secret code",
+        "کد ویژه‌ی «شاخ گاو حرفه‌ای» رو اینجا بچسبون." to "Paste the secret code of \"Shakhe Gav Pro\" here.",
+        "باز شد! شاخ گاو حرفه‌ای فعاله 🎉" to "Unlocked! Shakhe Gav Pro is active 🎉",
+        "این کد ویژه درست نیست." to "This secret code is not valid.",
+        "کد ویژه: " to "Secret code: ",
     )
 }

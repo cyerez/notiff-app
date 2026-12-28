@@ -17,6 +17,19 @@ object ProStore {
     /** A license key entered in Settings (works without an email). */
     var license: String by mutableStateOf("")
         private set
+    /** A secret one-time code (letters and digits only) entered in the hidden place. */
+    var secret: String by mutableStateOf("")
+        private set
+
+    /** Saves a secret code when it is one of the valid ones. Returns its id ("P01".."P10"), or null when wrong. */
+    fun enterSecret(context: Context, code: String): String? {
+        val id = Pro.secretId(code) ?: return null
+        val norm = Pro.normalizeSecret(code)
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("secret", norm).apply()
+        secret = norm
+        isPro = true
+        return id
+    }
 
     /** Saves a license key when it is valid. Returns true on success. */
     fun enterLicense(context: Context, key: String): Boolean {
@@ -32,7 +45,8 @@ object ProStore {
         val sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         email = sp.getString("email", "").orEmpty()
         license = sp.getString("license", "").orEmpty()
-        isPro = Pro.verify(email, sp.getString("code", "").orEmpty()) || Pro.verifyLicense(license)
+        secret = sp.getString("secret", "").orEmpty()
+        isPro = Pro.verify(email, sp.getString("code", "").orEmpty()) || Pro.verifyLicense(license) || Pro.verifySecret(secret)
     }
 
     fun setEmail(context: Context, value: String) {
