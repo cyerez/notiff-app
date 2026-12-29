@@ -5,5 +5,5 @@
     <string name="app_name">Shakh-e Gav</string>
     <string name="widget_calendar_label">Shakh-e Gav calendar</string>
     <string name="widget_calendar_description">Calendar: today, installments and plans ahead</string>
-    <string name="widget_description">Unread messages and main categories</string>
+    <string name="widget_description">Calendar: today, installments and plans ahead</string>
 </resources>

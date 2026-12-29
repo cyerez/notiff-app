@@ -125,12 +125,12 @@ class CalendarWidget : AppWidgetProvider() {
         /** "دلار" on a small line, then "۲۹۲٫۹ هزار ▲". */
         private fun priceText(item: com.rez.notif.classify.Prices.Item, q: com.rez.notif.classify.Prices.Quote?): CharSequence {
             val sb = SpannableStringBuilder()
-            sb.append(t(item.label), ForegroundColorSpan(0xFF9FB0D9.toInt()), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.append(t(item.label), ForegroundColorSpan(0xFFB8C6EE.toInt()), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             sb.setSpan(android.text.style.RelativeSizeSpan(0.82f), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             sb.append('\n')
             if (q == null) { sb.append("—"); return sb }
             val (num, million) = com.rez.notif.classify.Prices.shortToman(q.rial)
-            sb.append(fa(num.replace('.', '٫')) + (if (million) t(" م") else t(" هزار")))
+            sb.append(fa(num.replace('.', '٫')) + (if (million) t(" م") else t(" هزار")), android.text.style.StyleSpan(android.graphics.Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             when {
                 q.changePct > 0.05 -> sb.append(" ▲", ForegroundColorSpan(0xFF6BD48F.toInt()), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 q.changePct < -0.05 -> sb.append(" ▼", ForegroundColorSpan(0xFFFF8A7E.toInt()), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -154,14 +154,14 @@ class CalendarWidget : AppWidgetProvider() {
             val v = RemoteViews(context.packageName, R.layout.widget_calendar)
 
             v.setTextViewText(R.id.cal_app, t("شاخ گاو"))
-            // Today's occasion in the corner (red for a holiday), else the year.
+            // Today's occasion in the corner (red for a holiday), else the Persian year.
             val occ = com.rez.notif.classify.Occasions.on(today)
             if (occ.isNotEmpty()) {
-                v.setTextViewText(R.id.cal_year, "🗓 " + occ.joinToString(" · ") { if (com.rez.notif.i18n.I18n.isFa) it.name else it.en })
+                v.setTextViewText(R.id.cal_year, occ.joinToString(" · ") { if (com.rez.notif.i18n.I18n.isFa) it.name else it.en })
                 v.setTextColor(R.id.cal_year, if (occ.any { it.holiday }) 0xFFFFC2BA.toInt() else 0xFFFFFFFF.toInt())
             } else {
                 v.setTextViewText(R.id.cal_year, fa(d.y.toString()))
-                v.setTextColor(R.id.cal_year, 0xFFD6E2FF.toInt())
+                v.setTextColor(R.id.cal_year, 0xFFE3ECFF.toInt())
             }
             v.setTextViewText(R.id.cal_weekday, t(Jalali.WEEK[Jalali.weekday(today)]))
             v.setTextViewText(R.id.cal_date, fa(d.d.toString()) + " " + t(Jalali.MONTHS[d.m - 1]))
@@ -169,7 +169,7 @@ class CalendarWidget : AppWidgetProvider() {
                 val day = today + i
                 v.setTextViewText(id, fa(Jalali.ofEpochDay(day).d.toString()))
                 v.setInt(id, "setBackgroundResource", when { i == 0 -> R.drawable.wr_day_today; day in busy -> R.drawable.wr_day_mark; else -> R.drawable.wr_day })
-                v.setTextColor(id, if (i == 0) 0xFF2F6BFF.toInt() else 0xFFFFFFFF.toInt())
+                v.setTextColor(id, if (i == 0) 0xFF2F6BFF.toInt() else if (day in busy) 0xFF3A2200.toInt() else 0xFFFFFFFF.toInt())
             }
 
             val prices = com.rez.notif.data.PriceStore.saved(context)

@@ -59,6 +59,10 @@ import com.rez.notif.i18n.I18n
 import com.rez.notif.i18n.t
 import com.rez.notif.ui.components.BankBadge
 import com.rez.notif.ui.components.bankLogo
+import com.rez.notif.ui.components.extrude
+import com.rez.notif.ui.components.pressable
+import com.rez.notif.ui.components.softShadow
+import com.rez.notif.ui.theme.LocalGlass
 import com.rez.notif.ui.components.fa
 import com.rez.notif.ui.components.shortTime
 
@@ -84,13 +88,18 @@ fun AccountCard(b: Ledger.Balance, last: Ledger.Entry?, guess: AccountInfo?, mod
     val fresh = Ledger.isFresh(b, System.currentTimeMillis())
     val logo = bank?.let { bankLogo(it.id) }
     val shape = RoundedCornerShape(30.dp)
+    val g = LocalGlass.current
+    val d = if (g.animations) 1f else 0.7f
     Box(
         modifier.fillMaxSize()
+            .softShadow(shape, Color.Black.copy(alpha = if (g.isDark) 0.5f else 0.22f), blur = 18.dp, offsetY = 9.dp)
+            .extrude(shape, mixC(base, Color.Black, 0.62f), (6f * d).dp, mixC(base, Color.Black, 0.70f), (11f * d).dp, spread = 3.dp)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(mixC(base, Color.White, 0.18f), base, mixC(base, Color(0xFF0B1230), 0.55f))))
-            .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.26f), Color.Transparent), center = Offset(90f, 50f), radius = 640f))
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.22f))), shape)
-            .clickable { open = true },
+            .background(Brush.linearGradient(listOf(mixC(base, Color.White, 0.22f), base, mixC(base, Color(0xFF0B1230), 0.55f))))
+            .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.32f), Color.Transparent), center = Offset(90f, 40f), radius = 640f))
+            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.12f), 0.3f to Color.Transparent, 0.82f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.22f)))
+            .border(1.2.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.70f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.30f))), shape)
+            .pressable(onClick = { open = true }),
     ) {
         if (logo != null) Image(
             painterResource(logo), null,

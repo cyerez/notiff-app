@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A soft light spot on top of the blue hero card: makes the card look rounded (3D). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient android:type="radial" android:gradientRadius="110dp" android:startColor="#4DFFFFFF" android:centerColor="#1FFFFFFF" android:endColor="#00FFFFFF" />
+</shape>

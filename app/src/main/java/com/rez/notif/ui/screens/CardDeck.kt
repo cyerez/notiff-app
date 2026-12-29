@@ -100,9 +100,13 @@ fun CardDeck(count: Int, height: Dp, modifier: Modifier = Modifier, card: @Compo
                     Box(
                         Modifier.align(Alignment.TopCenter).fillMaxWidth().height(height).zIndex(-k.toFloat())
                             .graphicsLayer {
+                                cameraDistance = 14f * density
                                 if (k == 0) {
                                     translationX = drag.value
                                     rotationZ = drag.value / width * 7f
+                                    // The top card leans back like a real card being lifted off a stack.
+                                    rotationY = (drag.value / width) * 22f * forward
+                                    scaleX = 1f - 0.02f * moved; scaleY = 1f - 0.02f * moved
                                 } else {
                                     // As the top card moves away, each card behind steps up toward the front.
                                     val depth = k - if (drag.value * forward > 0) moved else 0f
@@ -110,6 +114,7 @@ fun CardDeck(count: Int, height: Dp, modifier: Modifier = Modifier, card: @Compo
                                     val s = 1f - 0.045f * depth
                                     scaleX = s; scaleY = s
                                     alpha = if (depth > peek - 0.5f) (peek - depth).coerceIn(0f, 1f) * 2f else 1f
+                                    rotationX = -depth * 3.5f
                                 }
                             },
                     ) { card(i) }
