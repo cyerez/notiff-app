@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Calendar widget, "2027" look: one night-glass body, a blue 3D hero card with today's Persian date and the
-     next five days, a glass "what's next" card, raised price pills and 3D buttons. Filled by CalendarWidget. -->
+<!-- Calendar widget ("2027" look). One layout that fits whatever height the launcher gives it: a blue 3D hero with
+     today's Persian date (the big date and the five day circles only show when there is room), raised gold/dollar/coin
+     pills, a glass "what's next" card that takes the rest of the height, and 3D buttons.
+     Filled by CalendarWidget; classify/WidgetSize decides which rows show. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/cal_root"
     android:layout_width="match_parent"
@@ -8,21 +10,21 @@
     android:background="@drawable/wr_bg"
     android:layoutDirection="rtl">
 
-    <!-- decorative floating orbs (top-left and mid-right): soft blue light, like glass spheres -->
+    <!-- decorative floating orbs: soft blue light, like glass spheres -->
     <ImageView
-        android:layout_width="90dp"
-        android:layout_height="90dp"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
         android:layout_gravity="top|end"
-        android:layout_marginTop="-18dp"
-        android:layout_marginEnd="-14dp"
+        android:layout_marginTop="-16dp"
+        android:layout_marginEnd="-12dp"
         android:importantForAccessibility="no"
         android:src="@drawable/wr_orb" />
     <ImageView
-        android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
         android:layout_gravity="bottom|start"
-        android:layout_marginStart="-10dp"
-        android:layout_marginBottom="52dp"
+        android:layout_marginStart="-8dp"
+        android:layout_marginBottom="44dp"
         android:importantForAccessibility="no"
         android:src="@drawable/wr_orb" />
 
@@ -30,12 +32,12 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingStart="10dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="10dp">
+        android:paddingStart="7dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="7dp"
+        android:paddingBottom="7dp">
 
-        <!-- Blue 3D hero card: app name, weekday pill, big date, next five days -->
+        <!-- Blue 3D hero card: date, weekday pill, year/occasion pill, next five days -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -43,23 +45,22 @@
 
             <!-- light spot on top of the face -->
             <ImageView
-                android:layout_width="120dp"
-                android:layout_height="70dp"
+                android:layout_width="100dp"
+                android:layout_height="56dp"
                 android:layout_gravity="top|start"
-                android:layout_marginStart="10dp"
-                android:layout_marginTop="-6dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginTop="-5dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/wr_glow" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_horizontal"
                 android:orientation="vertical"
-                android:paddingStart="14dp"
-                android:paddingTop="9dp"
-                android:paddingEnd="14dp"
-                android:paddingBottom="15dp">
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="9dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -68,19 +69,42 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="26dp"
-                        android:layout_height="26dp"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
                         android:src="@drawable/cow_cut" />
 
                     <TextView
-                        android:id="@+id/cal_app"
-                        android:layout_width="0dp"
+                        android:id="@+id/cal_date"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:fontFamily="@font/lalezar"
+                        android:layout_marginStart="6dp"
+                        android:fontFamily="@font/vazirmatn_black"
+                        android:includeFontPadding="false"
+                        android:shadowColor="#66000000"
+                        android:shadowDy="2"
+                        android:shadowRadius="4"
                         android:textColor="#FFFFFF"
-                        android:textSize="16sp" />
+                        android:textSize="22sp" />
+
+                    <TextView
+                        android:id="@+id/cal_weekday"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/wr_pill"
+                        android:fontFamily="@font/vazirmatn_bold"
+                        android:maxLines="1"
+                        android:paddingStart="8dp"
+                        android:paddingTop="1dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="1dp"
+                        android:textColor="#FFFFFF"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
 
                     <TextView
                         android:id="@+id/cal_year"
@@ -90,51 +114,18 @@
                         android:ellipsize="end"
                         android:fontFamily="@font/vazirmatn_medium"
                         android:maxLines="1"
-                        android:maxWidth="170dp"
-                        android:paddingStart="10dp"
-                        android:paddingTop="2dp"
-                        android:paddingEnd="10dp"
-                        android:paddingBottom="2dp"
+                        android:maxWidth="120dp"
+                        android:paddingStart="8dp"
+                        android:paddingTop="1dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="1dp"
                         android:textColor="#E3ECFF"
-                        android:textSize="11sp" />
+                        android:textSize="10sp" />
                 </LinearLayout>
 
+                <!-- next five days; hidden (GONE) when the widget is short -->
                 <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/cal_date"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/vazirmatn_black"
-                        android:includeFontPadding="false"
-                        android:shadowColor="#66000000"
-                        android:shadowDy="2"
-                        android:shadowRadius="4"
-                        android:textColor="#FFFFFF"
-                        android:textSize="32sp" />
-
-                    <TextView
-                        android:id="@+id/cal_weekday"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:background="@drawable/wr_pill"
-                        android:fontFamily="@font/vazirmatn_bold"
-                        android:paddingStart="12dp"
-                        android:paddingTop="3dp"
-                        android:paddingEnd="12dp"
-                        android:paddingBottom="3dp"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <!-- fixed 44dp circles (not weighted): with RTL weights the ovals looked squashed -->
-                <LinearLayout
+                    android:id="@+id/cal_days"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
@@ -154,143 +145,139 @@
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Gold and dollar: three raised glass pills -->
+        <!-- Gold and dollar: three raised glass pills; tapping them fetches fresh prices -->
         <LinearLayout
             android:id="@+id/cal_prices"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
+            android:layout_marginTop="5dp"
             android:orientation="horizontal">
 
             <TextView android:id="@+id/cal_p1" style="@style/WidgetPrice" />
-            <TextView android:id="@+id/cal_p2" style="@style/WidgetPrice" android:layout_marginStart="6dp" />
-            <TextView android:id="@+id/cal_p3" style="@style/WidgetPrice" android:layout_marginStart="6dp" />
+            <TextView android:id="@+id/cal_p2" style="@style/WidgetPrice" android:layout_marginStart="5dp" />
+            <TextView android:id="@+id/cal_p3" style="@style/WidgetPrice" android:layout_marginStart="5dp" />
         </LinearLayout>
 
-        <!-- Glass card: what's next -->
+        <!-- Glass card: what's next. Takes the rest of the height, so nothing is ever pushed off the bottom. -->
         <LinearLayout
             android:id="@+id/cal_card"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="5dp"
             android:layout_weight="1"
             android:background="@drawable/wr_card"
-            android:orientation="vertical"
-            android:paddingStart="12dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="6dp">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="9dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="11dp"
+            android:paddingBottom="4dp">
+
+            <TextView
+                android:id="@+id/cal_dot"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/wr_day_mark"
+                android:fontFamily="@font/vazirmatn_black"
+                android:gravity="center"
+                android:textColor="#331A00"
+                android:textSize="12sp" />
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/cal_dot"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    android:background="@drawable/wr_day_mark"
-                    android:fontFamily="@font/vazirmatn_black"
-                    android:gravity="center"
-                    android:textColor="#331A00"
-                    android:textSize="14sp" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
+                    android:id="@+id/cal_title"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/cal_title"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:fontFamily="@font/vazirmatn_bold"
-                        android:maxLines="1"
-                        android:textColor="#FFFFFF"
-                        android:textSize="15sp" />
-
-                    <TextView
-                        android:id="@+id/cal_when"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/vazirmatn_regular"
-                        android:maxLines="1"
-                        android:textColor="#9FB0D9"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/cal_amount"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/vazirmatn_black"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/vazirmatn_bold"
+                    android:maxLines="1"
                     android:textColor="#FFFFFF"
-                    android:textSize="17sp" />
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/cal_when"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/vazirmatn_regular"
+                    android:maxLines="1"
+                    android:textColor="#9FB0D9"
+                    android:textSize="10sp" />
+
+                <TextView android:id="@+id/cal_l2" style="@style/WidgetCalLine" />
+                <TextView android:id="@+id/cal_l3" style="@style/WidgetCalLine" />
             </LinearLayout>
 
-            <TextView android:id="@+id/cal_l2" style="@style/WidgetCalLine" />
-            <TextView android:id="@+id/cal_l3" style="@style/WidgetCalLine" />
+            <TextView
+                android:id="@+id/cal_amount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="@font/vazirmatn_black"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <!-- Buttons: two raised round buttons and two raised pills -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="5dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
                 android:id="@+id/cal_btn_cal"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:background="@drawable/wr_round"
                 android:contentDescription="@null"
-                android:padding="11dp"
+                android:padding="9dp"
                 android:src="@drawable/ic_w_calendar" />
 
             <ImageView
                 android:id="@+id/cal_btn_bank"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="6dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="5dp"
                 android:background="@drawable/wr_round"
                 android:contentDescription="@null"
-                android:padding="11dp"
+                android:padding="9dp"
                 android:src="@drawable/ic_w_bank" />
 
             <TextView
                 android:id="@+id/cal_home"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="6dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/wr_dark_btn"
                 android:fontFamily="@font/vazirmatn_bold"
                 android:gravity="center"
                 android:maxLines="1"
-                android:paddingBottom="3dp"
+                android:paddingBottom="2dp"
                 android:textColor="#FFFFFF"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/cal_add"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="6dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/wr_blue_btn"
                 android:fontFamily="@font/vazirmatn_bold"
                 android:gravity="center"
                 android:maxLines="1"
-                android:paddingBottom="3dp"
+                android:paddingBottom="2dp"
                 android:textColor="#FFFFFF"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

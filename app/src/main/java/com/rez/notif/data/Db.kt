@@ -23,7 +23,7 @@ class Db private constructor(
     val encrypted: Boolean get() = key.isNotEmpty()
 
     companion object {
-        const val VERSION = 13
+        const val VERSION = 14
         private const val PLAIN = "notif.db"
         private const val SECURE = "notif-secure.db"
 
@@ -138,6 +138,7 @@ class Db private constructor(
         createV11(db)
         createV12(db)
         createV13(db)
+        createV14(db)
         db.execSQL("CREATE INDEX idx_items_cat_time ON items(category, timestamp DESC)")
         db.execSQL("CREATE INDEX idx_items_time ON items(timestamp DESC)")
         db.execSQL("CREATE INDEX idx_items_sender ON items(sender)")
@@ -230,6 +231,17 @@ class Db private constructor(
         runCatching { db.execSQL("ALTER TABLE todos ADD COLUMN priority INTEGER NOT NULL DEFAULT 0") }
     }
 
+    /**
+     * v14: detailed installments on the user's own bills (additive columns, old rows keep working):
+     * total = how many installments in all (0 = forever / not detailed),
+     * start_day = epoch day of the first installment (0 = unknown), note = free text.
+     */
+    private fun createV14(db: SQLiteDatabase) {
+        runCatching { db.execSQL("ALTER TABLE bills ADD COLUMN total INTEGER NOT NULL DEFAULT 0") }
+        runCatching { db.execSQL("ALTER TABLE bills ADD COLUMN start_day INTEGER NOT NULL DEFAULT 0") }
+        runCatching { db.execSQL("ALTER TABLE bills ADD COLUMN note TEXT NOT NULL DEFAULT ''") }
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Never drop user data here; only add.
         if (oldVersion < 2) {
@@ -248,6 +260,7 @@ class Db private constructor(
         if (oldVersion < 11) createV11(db)
         if (oldVersion < 12) createV12(db)
         if (oldVersion < 13) createV13(db)
+        if (oldVersion < 14) createV14(db)
     }
 
     // ---------- the assistant's memory ----------
@@ -376,14 +389,21 @@ class Db private constructor(
             l
         }
 
-    /** A bill or installment the user entered: due on Persian [day] each month; [remaining] 0 = no end. */
-    /** [startYm]: Persian yyyymm of the first installment (0 = from now). */
-    data class MyBill(val id: Long = 0, val title: String, val amount: Long, val day: Int, val remaining: Int = 0, val startYm: Int = 0)
+    /**
+     * A bill or installment the user entered: due on Persian [day] each month; [remaining] 0 = no end.
+     * [startYm]: Persian yyyymm of the first installment (0 = from now).
+     * Detailed plan (v14): [total] installments in all (0 = not detailed), the first one on [startDay]
+     * (epoch day, 0 = unknown), the user's [note]. [remaining] is always how many are still ahead.
+     */
+    data class MyBill(
+        val id: Long = 0, val title: String, val amount: Long, val day: Int, val remaining: Int = 0, val startYm: Int = 0,
+        val total: Int = 0, val startDay: Long = 0, val note: String = "",
+    )
 
     fun myBills(): List<MyBill> =
-        readableDatabase.rawQuery("SELECT id, title, amount, day, remaining, start FROM bills ORDER BY day", null).use { c ->
+        readableDatabase.rawQuery("SELECT id, title, amount, day, remaining, start, total, start_day, note FROM bills ORDER BY day", null).use { c ->
             val l = ArrayList<MyBill>()
-            while (c.moveToNext()) l += MyBill(c.getLong(0), c.getString(1), c.getLong(2), c.getInt(3), c.getInt(4), c.getInt(5))
+            while (c.moveToNext()) l += MyBill(c.getLong(0), c.getString(1), c.getLong(2), c.getInt(3), c.getInt(4), c.getInt(5), c.getInt(6), c.getLong(7), c.getString(8) ?: "")
             l
         }
 
@@ -392,6 +412,7 @@ class Db private constructor(
     fun saveMyBill(b: MyBill): Long {
         val v = ContentValues().apply {
             put("title", b.title); put("amount", b.amount); put("day", b.day); put("remaining", b.remaining); put("start", b.startYm)
+            put("total", b.total); put("start_day", b.startDay); put("note", b.note)
             put("created", System.currentTimeMillis())
         }
         return if (b.id > 0) { writableDatabase.update("bills", v, "id = ?", arrayOf(b.id.toString())); b.id } else writableDatabase.insert("bills", null, v)

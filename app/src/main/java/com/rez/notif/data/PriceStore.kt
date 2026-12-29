@@ -13,9 +13,9 @@ import java.net.URL
 object PriceStore {
     private const val FILE = "prices"
     private const val URL_PRICES = "https://call1.tgju.org/ajax.json"
-    private const val MAX_AGE_MS = 3 * 3_600_000L
-    /** After a failed download (offline, bad file) try again after this long, not after the full 3 hours. */
-    private const val RETRY_FAILED_MS = 5 * 60_000L
+    private const val MAX_AGE_MS = 30 * 60_000L
+    /** After a failed download (offline, bad file) try again after this long, not after the full 30 minutes. */
+    private const val RETRY_FAILED_MS = 3 * 60_000L
 
     data class Saved(val quotes: List<Prices.Quote>, val fetchedAt: Long)
 
@@ -33,7 +33,7 @@ object PriceStore {
         val text = runCatching { download() }.getOrNull()
         val quotes = text?.let { Prices.parse(it) }.orEmpty()
         if (quotes.isEmpty()) {
-            // Failed: try again in a few minutes instead of locking the prices for 3 hours.
+            // Failed: try again in a few minutes instead of locking the prices for 30 minutes.
             sp.edit().putLong("tried", now - MAX_AGE_MS + RETRY_FAILED_MS).apply()
             return false
         }

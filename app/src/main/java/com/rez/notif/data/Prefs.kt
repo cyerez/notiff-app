@@ -89,6 +89,8 @@ data class Settings(
     /** Morning briefing: one notification a day with today's tasks and the overdue ones. */
     val briefingOn: Boolean = false,
     val briefingHour: Int = 8,
+    /** The user's own order for the bank cards (account keys, see Ledger.Balance.account); empty = default order. */
+    val accountOrder: List<String> = emptyList(),
 )
 
 /** When the fingerprint lock comes back after unlocking once. */
@@ -140,6 +142,7 @@ class Prefs(context: Context) {
         aiModel = sp.getString("aiModel", "gpt-4o-mini").orEmpty(),
         briefingOn = sp.getBoolean("briefingOn", false),
         briefingHour = sp.getInt("briefingHour", 8).coerceIn(0, 23),
+        accountOrder = sp.getString("accountOrder", "").orEmpty().split('\u0001').filter { it.isNotBlank() },
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -178,6 +181,7 @@ class Prefs(context: Context) {
             .putString("aiModel", s.aiModel)
             .putBoolean("briefingOn", s.briefingOn)
             .putInt("briefingHour", s.briefingHour)
+            .putString("accountOrder", s.accountOrder.joinToString("\u0001"))
             .apply()
         I18n.lang = s.language
         _state.value = s

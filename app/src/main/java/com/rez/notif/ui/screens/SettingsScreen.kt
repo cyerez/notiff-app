@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.foundation.clickable
@@ -257,6 +258,7 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
             }
         }
     }
+    val cards: @Composable () -> Unit = { AccountOrderCard() }
     val about: @Composable () -> Unit = {
         GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
             Text(t("شاخ گاو · نسخه ") + fa(version), style = MaterialTheme.typography.titleSmall, color = g.text)
@@ -275,6 +277,7 @@ fun SettingsScreen(nav: Navigator, embedded: Boolean = false) {
         SettingsGroup("lock", t("قفل و امنیت"), if (s.appLock) t("قفل اثر انگشت روشنه") else t("قفل خاموشه"), Icons.Rounded.Fingerprint, Color(0xFFF2A93B), security),
         SettingsGroup("backup", t("پشتیبان و انتقال"), t("پشتیبان رمزدار، گوشی دیگه، کیف پسورد"), Icons.Rounded.Backup, Color(0xFF8E6CEF), backup),
         SettingsGroup("data", t("داده‌ها"), t("همگام‌سازی، اسکن دوباره، پاک کردن"), Icons.Rounded.Storage, Color(0xFF26A6B5), data),
+        SettingsGroup("cards", t("کارت‌ها و حساب‌ها"), t("ترتیب کارت‌های بانکی"), Icons.Rounded.CreditCard, Color(0xFF5B8CFF), cards),
         SettingsGroup("license", t("لایسنس حرفه‌ای"), if (com.rez.notif.data.ProStore.isPro) t("فعاله ✓") else t("وارد کردن لایسنس"), Icons.Rounded.Key, Color(0xFFF2A93B), license),
         SettingsGroup("about", t("درباره‌ی شاخ گاو"), t("نسخه ") + fa(version), Icons.Rounded.Info, Color(0xFF9AA0A6), about),
     )

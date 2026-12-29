@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Groups
@@ -120,13 +122,39 @@ fun MoneyScreen(nav: Navigator) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(b.title, style = MaterialTheme.typography.titleSmall, color = g.text)
+                                val detail = b.total > 0
                                 Text(
-                                    t("روز ") + fa(b.day) + t(" هر ماه") + (if (b.remaining > 0) "  ·  " + fa(b.remaining) + t(" قسط مونده") else ""),
+                                    (if (detail) t("قسط ") + fa(com.rez.notif.classify.InstallmentPlan.nextNumber(b.total, b.remaining)) + t(" از ") + fa(b.total) + "  ·  " else "") +
+                                        t("روز ") + fa(b.day) + t(" هر ماه") + (if (b.remaining > 0) "  ·  " + fa(b.remaining) + t(" قسط مونده") else ""),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = g.textDim,
                                 )
                             }
                             if (b.amount > 0) Text(toman(b.amount * 10), style = MaterialTheme.typography.labelMedium, color = g.text)
+                        }
+                        if (b.total > 0) {
+                            val pct = com.rez.notif.classify.InstallmentPlan.progressPct(b.total, b.remaining)
+                            Spacer(Modifier.height(6.dp))
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.fillMaxWidth().height(6.dp)
+                                    .background(g.textDim.copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(3.dp)),
+                            ) {
+                                if (pct > 0) androidx.compose.foundation.layout.Box(
+                                    Modifier.fillMaxWidth(pct / 100f).height(6.dp)
+                                        .background(Category.PERSONAL.tint, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)),
+                                )
+                            }
+                            val end = if (b.startDay > 0) "  ·  " + t("آخرین قسط ") + dayLabel(com.rez.notif.classify.InstallmentPlan.endDay(b.startDay, b.total)) else ""
+                            val sum = if (b.amount > 0) t("جمع ") + toman(com.rez.notif.classify.InstallmentPlan.totalAmount(b.amount, b.total) * 10) else ""
+                            if (sum.isNotEmpty() || end.isNotEmpty()) Text(
+                                sum + end,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = g.textDim,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                        if (b.note.isNotBlank()) {
+                            Text(b.note, style = MaterialTheme.typography.bodySmall, color = g.textDim, modifier = Modifier.padding(top = 4.dp))
                         }
                         val paid = paidNow.contains(b.id)
                         Spacer(Modifier.height(6.dp))
@@ -235,41 +263,122 @@ fun MoneyScreen(nav: Navigator) {
     }
 }
 
-/** Add or change a monthly payment: name, amount (toman), Persian day of month, installments left. */
+/** "15 دی 1405" for a due date (epoch day). */
+private fun dayLabel(day: Long): String {
+    val d = com.rez.notif.classify.Jalali.ofEpochDay(day)
+    return fa(d.d.toString()) + " " + t(com.rez.notif.classify.Jalali.MONTHS[d.m - 1]) + " " + fa(d.y.toString())
+}
+
+/**
+ * Add or change a monthly payment: name, amount (toman), and either a detailed plan (how many installments in all
+ * + the date of the first one: the next installment, what is left and the end date are worked out from that)
+ * or the simple form (day of month + installments left, empty = forever).
+ */
 @Composable
 private fun BillDialog(start: com.rez.notif.data.Db.MyBill, onDismiss: () -> Unit, onSave: (com.rez.notif.data.Db.MyBill) -> Unit, onDelete: (() -> Unit)?) {
+    val g = LocalGlass.current
     var title by remember { mutableStateOf(start.title) }
     var amount by remember { mutableStateOf(if (start.amount > 0) start.amount.toString() else "") }
     var day by remember { mutableStateOf(start.day.toString()) }
     var left by remember { mutableStateOf(if (start.remaining > 0) start.remaining.toString() else "") }
+    var total by remember { mutableStateOf(if (start.total > 0) start.total.toString() else "") }
+    var note by remember { mutableStateOf(start.note) }
+    val todayDay = remember { java.time.LocalDate.now().toEpochDay() }
+    val first = remember {
+        when {
+            start.startDay > 0 -> com.rez.notif.classify.Jalali.ofEpochDay(start.startDay)
+            start.startYm > 0 -> com.rez.notif.classify.Jalali.Date(start.startYm / 100, start.startYm % 100, 1)
+            else -> com.rez.notif.classify.Jalali.ofEpochDay(todayDay)
+        }
+    }
+    var sy by remember { mutableStateOf(first.y.toString()) }
+    var sm by remember { mutableStateOf(first.m.toString()) }
+    var sd by remember { mutableStateOf(first.d.toString()) }
     fun num(v: String) = v.map { c -> if (c in '۰'..'۹') '0' + (c - '۰') else c }.filter { it.isDigit() }.joinToString("")
     val dayN = day.toIntOrNull()
-    val ok = title.isNotBlank() && dayN != null && dayN in 1..31
+    val totalN = total.toIntOrNull()
+    val detailed = totalN != null && totalN > 0
+    val fy = sy.toIntOrNull(); val fm = sm.toIntOrNull(); val fd = sd.toIntOrNull()
+    val dateOk = fy != null && fm != null && fd != null && fy in 1300..1500 && fm in 1..12 && fd in 1..com.rez.notif.classify.Jalali.daysInMonth(fy, fm)
+    val startDay = if (dateOk) com.rez.notif.classify.Jalali.toEpochDay(fy!!, fm!!, fd!!) else 0L
+    val autoLeft = if (detailed && dateOk) com.rez.notif.classify.InstallmentPlan.remaining(startDay, totalN!!, todayDay) else 0
+    val ok = title.isNotBlank() && (if (detailed) dateOk && autoLeft > 0 else dayN != null && dayN in 1..31)
+    val amountN = amount.toLongOrNull() ?: 0
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (start.id > 0) t("ویرایش قسط") else t("قسط یا قبض تازه")) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(title, { title = it }, label = { Text(t("اسم (مثلاً وام مسکن)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
-                    amount, { amount = num(it).take(13) }, label = { Text(t("مبلغ به تومان (اختیاری)")) }, singleLine = true,
-                    supportingText = { if (amount.isNotEmpty()) Text(toman((amount.toLongOrNull() ?: 0) * 10)) },
+                    amount, { amount = num(it).take(13) }, label = { Text(t("مبلغ هر قسط به تومان (اختیاری)")) }, singleLine = true,
+                    supportingText = { if (amount.isNotEmpty()) Text(toman(amountN * 10)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    day, { day = num(it).take(2) }, label = { Text(t("روز سررسید در هر ماه (۱ تا ۳۱)")) }, singleLine = true,
-                    isError = !(dayN != null && dayN in 1..31),
+                    total, { total = num(it).take(3) }, label = { Text(t("تعداد کل اقساط (خالی = همیشگی)")) }, singleLine = true,
+                    supportingText = { if (detailed) Text(t("تعداد قسط‌های وام یا پرداخت ماهانه؛ با تاریخ اولین قسط، قسط بعدی و پایانش خودکار حساب میشه.")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    left, { left = num(it).take(3) }, label = { Text(t("چند قسط مونده؟ (خالی = همیشگی)")) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
-                )
+                if (detailed) {
+                    Text(t("تاریخ اولین قسط"), style = MaterialTheme.typography.labelMedium, color = g.textDim, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            sd, { sd = num(it).take(2) }, label = { Text(t("روز")) }, singleLine = true,
+                            isError = sd.isNotEmpty() && !dateOk,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(sm, { sm = num(it).take(2) }, label = { Text(t("ماه")) }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                        OutlinedTextField(sy, { sy = num(it).take(4) }, label = { Text(t("سال")) }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1.3f))
+                    }
+                    if (dateOk) {
+                        if (autoLeft > 0) {
+                            val next = com.rez.notif.classify.InstallmentPlan.nextNumber(totalN!!, autoLeft)
+                            Text(
+                                t("قسط ") + fa(next) + t(" از ") + fa(totalN) + "  ·  " + fa(autoLeft) + t(" قسط مونده") + "  ·  " +
+                                    t("آخرین قسط ") + dayLabel(com.rez.notif.classify.InstallmentPlan.endDay(startDay, totalN)),
+                                style = MaterialTheme.typography.bodySmall, color = g.textDim, modifier = Modifier.padding(top = 8.dp),
+                            )
+                            if (amountN > 0) Text(
+                                fa(totalN) + " × " + toman(amountN * 10) + " = " + toman(com.rez.notif.classify.InstallmentPlan.totalAmount(amountN, totalN) * 10),
+                                style = MaterialTheme.typography.bodySmall, color = g.text, modifier = Modifier.padding(top = 4.dp),
+                            )
+                        } else {
+                            Text(
+                                t("همهٔ این اقساط گذشته؛ تاریخ اولین قسط یا تعداد رو عوض کن."),
+                                style = MaterialTheme.typography.bodySmall, color = Category.ADS.tint, modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                    }
+                } else {
+                    OutlinedTextField(
+                        day, { day = num(it).take(2) }, label = { Text(t("روز سررسید در هر ماه (۱ تا ۳۱)")) }, singleLine = true,
+                        isError = !(dayN != null && dayN in 1..31),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        left, { left = num(it).take(3) }, label = { Text(t("چند قسط مونده؟ (خالی = همیشگی)")) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                OutlinedTextField(note, { note = it.take(200) }, label = { Text(t("یادداشت (اختیاری)")) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
             androidx.compose.material3.TextButton(enabled = ok, onClick = {
-                onSave(start.copy(title = title.trim(), amount = amount.toLongOrNull() ?: 0, day = dayN ?: 1, remaining = left.toIntOrNull() ?: 0))
+                if (detailed && dateOk) {
+                    val dd = fd!!.coerceIn(1, com.rez.notif.classify.Jalali.daysInMonth(fy!!, fm!!))
+                    onSave(
+                        start.copy(
+                            title = title.trim(), amount = amountN, day = dd, remaining = autoLeft, startYm = fy!! * 100 + fm!!,
+                            total = totalN!!, startDay = startDay, note = note.trim(),
+                        ),
+                    )
+                } else {
+                    onSave(start.copy(title = title.trim(), amount = amountN, day = dayN ?: 1, remaining = left.toIntOrNull() ?: 0, total = 0, startDay = 0, note = note.trim()))
+                }
             }) { Text(t("ذخیره")) }
         },
         dismissButton = {

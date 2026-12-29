@@ -98,6 +98,8 @@ class MainActivity : ComponentActivity() {
         // Pro: the weekly auto backup, if it is due.
         val app = applicationContext
         Thread { kotlinx.coroutines.runBlocking { runCatching { com.rez.notif.backup.AutoBackup.runIfDue(app) } } }.start()
+        // Widget prices: refresh when the saved ones are older than 30 minutes (no-op otherwise); a success redraws the widget.
+        Thread { runCatching { com.rez.notif.data.PriceStore.refreshIfOld(app) } }.start()
         // Catch SMS that arrived while the app was not running (for example right after a reboot).
         val repo = NotifApp.repo(this)
         if (!repo.prefs.current.firstScanDone) return

@@ -339,6 +339,16 @@ object Ledger {
         }.sortedByDescending { it.rial }
     }
 
+    /**
+     * The user's own order for the bank cards: accounts listed in [order] come first, in that order;
+     * accounts not in [order] (new ones) keep their order after them. An empty [order] changes nothing.
+     */
+    fun ordered(balances: List<Balance>, order: List<String>): List<Balance> {
+        if (order.isEmpty()) return balances
+        val rank = order.withIndex().associate { it.value to it.index }
+        return balances.sortedBy { rank[it.account] ?: Int.MAX_VALUE }
+    }
+
     // ---------- suggested tags (categories the user may want to make) ----------
 
     /** Repeating spending at the same place that has no user category yet: a good moment to suggest making a tag. */

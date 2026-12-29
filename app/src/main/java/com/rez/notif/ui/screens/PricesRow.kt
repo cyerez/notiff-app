@@ -34,7 +34,7 @@ fun priceIcon(item: Prices.Item): Int = when (item) {
     Prices.Item.COIN -> com.rez.notif.R.drawable.ic_price_coin
 }
 
-/** Dollar, 18k gold and Emami coin on the home screen; fetched at most every 3 hours (the app's only internet use). */
+/** Dollar, 18k gold and Emami coin on the home screen; fetched at most every 30 minutes; tap the prices on the widget to force a refresh (the app's only internet use). */
 @Composable
 fun PricesRow(version: Int = 0) {
     val g = LocalGlass.current

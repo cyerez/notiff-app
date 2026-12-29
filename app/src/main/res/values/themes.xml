@@ -11,34 +11,34 @@
         <item name="android:layout_weight">1</item>
         <item name="android:background">@drawable/wr_card</item>
         <item name="android:gravity">center</item>
-        <item name="android:paddingTop">5dp</item>
-        <item name="android:drawablePadding">3dp</item>
-        <item name="android:paddingStart">6dp</item>
-        <item name="android:paddingEnd">6dp</item>
-        <item name="android:paddingBottom">7dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:drawablePadding">2dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
         <item name="android:fontFamily">@font/vazirmatn_bold</item>
         <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">12sp</item>
         <item name="android:maxLines">2</item>
     </style>
 
     <style name="WidgetDay">
-        <item name="android:layout_width">44dp</item>
-        <item name="android:layout_height">44dp</item>
+        <item name="android:layout_width">36dp</item>
+        <item name="android:layout_height">36dp</item>
         <item name="android:gravity">center</item>
         <item name="android:background">@drawable/wr_day</item>
         <item name="android:fontFamily">@font/vazirmatn_bold</item>
         <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">12sp</item>
     </style>
 
     <style name="WidgetCalLine">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:layout_marginTop">2dp</item>
         <item name="android:fontFamily">@font/vazirmatn_regular</item>
         <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">11sp</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
     </style>
