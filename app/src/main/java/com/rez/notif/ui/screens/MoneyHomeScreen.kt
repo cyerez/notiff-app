@@ -66,7 +66,6 @@ import com.rez.notif.ui.components.bankUnknown
 import com.rez.notif.ui.components.GlassChip
 import com.rez.notif.ui.components.SectionTitle
 import com.rez.notif.ui.components.fa
-import com.rez.notif.ui.components.staggerIn
 import com.rez.notif.ui.components.shortTime
 import com.rez.notif.ui.components.toman
 import com.rez.notif.ui.rememberLoaded
@@ -216,7 +215,7 @@ fun MoneyHomeScreen(nav: Navigator) {
         var n = 0
         val i0 = n++
         item {
-            Box(Modifier.staggerIn(i0, !quiet())) {
+            Box(Modifier.appear(i0, quiet())) {
                 if (midnight) Column {
                     HomeTopRow(onSettings = { nav.go(Screen.Settings) })
                     // The main card and the bank cards are one deck, like playing cards; swipe to go through them.
@@ -236,22 +235,22 @@ fun MoneyHomeScreen(nav: Navigator) {
         // Bank cards (in the night-blue style they are already under the balance card)
         val i1 = n++
         if (!midnight && v.balances.isNotEmpty()) item {
-            BankCardsRow(v, Modifier.staggerIn(i1, !quiet()))
+            BankCardsRow(v, Modifier.appear(i1, quiet()))
         }
         val i2 = n++
         // (The quick buttons are gone: they repeated the bottom bar and the Apps tab.)
         // Gold and dollar
         val i3 = n++
-        item { Box(Modifier.staggerIn(i3, !quiet())) { PricesRow(pricesVersion) } }
+        item { Box(Modifier.appear(i3, quiet())) { PricesRow(pricesVersion) } }
 
         // What were these?
         if (v.unsorted.isNotEmpty()) {
             val i4 = n++
-            item { Box(Modifier.staggerIn(i4, !quiet())) { SectionTitle(t("این‌ها چی بودن؟") + "  ·  " + fa(v.unsorted.size)) } }
+            item { Box(Modifier.appear(i4, quiet())) { SectionTitle(t("این‌ها چی بودن؟") + "  ·  " + fa(v.unsorted.size)) } }
             v.unsorted.take(3).forEach { e ->
                 val ie = n++
                 item(key = "ask" + e.id) {
-                    GlassCard(Modifier.animateItem().staggerIn(ie, !quiet()).fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp) {
+                    GlassCard(Modifier.animateItem().appear(ie, quiet()).fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp) {
                         Text(
                             t("این ") + shortToman(e.out) + t(" چی بود؟"),
                             style = MaterialTheme.typography.titleSmall, color = g.text,
@@ -308,9 +307,9 @@ fun MoneyHomeScreen(nav: Navigator) {
         // Next 7 days
         if (v.next7.isNotEmpty()) {
             val i5 = n++
-            item(key = "next7t") { Box(Modifier.animateItem().staggerIn(i5, !quiet())) { SectionTitle(t("۷ روز آینده")) } }
+            item(key = "next7t") { Box(Modifier.animateItem().appear(i5, quiet())) { SectionTitle(t("۷ روز آینده")) } }
             item(key = "next7") {
-                GlassCard(Modifier.animateItem().staggerIn(i5 + 1, !quiet()).fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp, onClick = { nav.go(Screen.Calendar()) }) {
+                GlassCard(Modifier.animateItem().appear(i5 + 1, quiet()).fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp, onClick = { nav.go(Screen.Calendar()) }) {
                     v.next7.take(6).forEachIndexed { i, u -> if (i > 0) RowDivider(start = 18.dp); UpcomingRow(u) }
                 }
             }
@@ -318,15 +317,15 @@ fun MoneyHomeScreen(nav: Navigator) {
 
         // Today
         val i6 = n + 1
-        item(key = "todayt") { Box(Modifier.animateItem().staggerIn(i6, !quiet())) { SectionTitle(t("امروز")) } }
+        item(key = "todayt") { Box(Modifier.animateItem().appear(i6, quiet())) { SectionTitle(t("امروز")) } }
         if (v.today.isEmpty()) item(key = "today0") {
             EmptyCow(
                 if (I18n.isFa && playful) remember { Jokes.fresh(Jokes.EMPTY_SPENDING, kotlin.random.Random(System.nanoTime())) } else t("هنوز تراکنشی نیست."),
                 calm || !playful,
-                Modifier.animateItem().staggerIn(i6 + 1, !quiet()).padding(horizontal = 20.dp, vertical = 8.dp),
+                Modifier.animateItem().appear(i6 + 1, quiet()).padding(horizontal = 20.dp, vertical = 8.dp),
             )
         } else item(key = "today") {
-            GlassCard(Modifier.animateItem().staggerIn(i6 + 1, !quiet()).fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp, onClick = { nav.go(Screen.Ledger) }) {
+            GlassCard(Modifier.animateItem().appear(i6 + 1, quiet()).fillMaxWidth().padding(horizontal = 16.dp), contentPadding = 12.dp, onClick = { nav.go(Screen.Ledger) }) {
                 v.today.take(8).forEachIndexed { i, e -> if (i > 0) RowDivider(start = 46.dp); TxRow(e) }
             }
         }

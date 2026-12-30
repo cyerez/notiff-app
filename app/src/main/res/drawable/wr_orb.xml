@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- A small 3D glass orb floating on the night background (decorative light). -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="oval">
-            <gradient android:type="radial" android:gradientRadius="34dp" android:startColor="#4D4C8DFF" android:centerColor="#1A4C8DFF" android:endColor="#004C8DFF" />
-        </shape>
-    </item>
-</layer-list>

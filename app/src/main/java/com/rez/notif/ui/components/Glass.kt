@@ -1,6 +1,5 @@
 package com.rez.notif.ui.components
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -16,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,26 +104,6 @@ fun GlassBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
             drawCircle(g.blobs[1], radius = w * 0.5f, center = Offset(w * (0.95f - 0.25f * drift), h * (0.45f + 0.1f * drift)))
             drawCircle(g.blobs[2], radius = w * 0.45f, center = Offset(w * (0.3f + 0.3f * drift), h * (0.9f - 0.08f * drift)))
         }
-        // Floating 3D glass orbs: a ring of light, a lit top-left and a soft shadow below, drifting slowly.
-        if (g.depth > 0f && g.animations && g.blobs.size >= 2) {
-            Canvas(Modifier.fillMaxSize().alpha(0.9f)) {
-                val w = size.width
-                val h = size.height
-                val out = 1f - g.glow
-                val orbs = listOf(
-                    Triple(Offset(w * (0.86f + 0.04f * drift), h * (0.09f - 0.02f * drift)), w * 0.16f, g.accent),
-                    Triple(Offset(w * (0.08f - 0.03f * drift), h * (0.34f + 0.03f * drift)), w * 0.10f, g.accent2),
-                    Triple(Offset(w * (0.92f - 0.03f * drift), h * (0.58f + 0.04f * drift)), w * 0.07f, g.accent2),
-                )
-                orbs.forEach { (c, r, col) ->
-                    val k = (if (g.isDark) 0.16f else 0.14f) * (1f - 0.5f * out)
-                    drawCircle(Color.Black.copy(alpha = 0.10f), r, c + Offset(0f, r * 0.25f))
-                    drawCircle(Brush.radialGradient(listOf(col.copy(alpha = k * 1.6f), col.copy(alpha = k * 0.5f), Color.Transparent), center = c + Offset(-r * 0.25f, -r * 0.3f), radius = r * 1.1f), r, c)
-                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f * (if (g.isDark) 1f else 0.7f)), Color.Transparent), center = c + Offset(-r * 0.38f, -r * 0.42f), radius = r * 0.55f), r * 0.55f, c + Offset(-r * 0.25f, -r * 0.3f))
-                    drawCircle(Color.White.copy(alpha = 0.22f * (if (g.isDark) 1f else 0.5f)), r * 0.92f, c, style = Stroke(r * 0.05f))
-                }
-            }
-        }
         content()
     }
 }
@@ -182,40 +160,11 @@ fun Modifier.glassSurface(shape: Shape = GlassShape, glow: Color? = null, elevat
             .background(fill, sh)
             .border(2.5.dp, glow ?: g.edge, sh)
         // Apple-like card: one solid translucent material, a very soft shadow, a 1px hairline edge and a faint top light.
-        // With depth > 0 it gets the 3D treatment: a soft ground shadow, an extruded lower edge, a lit top line and a sheen.
-        Frame.MORPH -> {
-            val d = (g.depth * if (g.animations) 1f else 0.7f).coerceIn(0f, 1f)
-            if (d <= 0.01f) this
-                .softShadow(sh, color = glow?.copy(alpha = 0.28f) ?: g.shadow, blur = elevation, offsetY = elevation / 3)
-                .background(fill, sh)
-                .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (g.isDark) 0.05f else 0.0f), 0.35f to Color.Transparent), sh)
-                .border(0.6.dp, if (glow != null) glow.copy(alpha = 0.45f) else g.edge, sh)
-            else this
-                .softShadow(sh, color = glow?.copy(alpha = 0.32f * d) ?: g.shadow.copy(alpha = g.shadow.alpha * (0.9f + 0.4f * d)), blur = elevation + 4.dp * d, offsetY = elevation / 3 + 4.dp * d)
-                .extrude(sh, g.raiseSide.copy(alpha = 0.85f), (5.5f * d).dp, g.raiseSide.copy(alpha = 0.35f), (10f * d).dp)
-                .background(fill, sh)
-                .background(
-                    Brush.linearGradient(
-                        0f to g.sheen.copy(alpha = if (g.isDark) 0.16f else 0.55f),
-                        0.32f to Color.Transparent,
-                        0.52f to Color.Transparent,
-                        0.86f to g.raiseSide.copy(alpha = if (g.isDark) 0.10f else 0.06f),
-                        1f to g.raiseSide.copy(alpha = if (g.isDark) 0.22f else 0.10f),
-                    ),
-                    sh,
-                )
-                .border(
-                    if (glow != null) 1.2.dp else 0.9.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            if (glow != null) glow.copy(alpha = 0.6f) else Color.White.copy(alpha = if (g.isDark) 0.30f else 0.95f),
-                            g.edge.copy(alpha = g.edge.alpha * 0.7f),
-                            if (glow != null) glow.copy(alpha = 0.35f) else g.edge,
-                        ),
-                    ),
-                    sh,
-                )
-        }
+        Frame.MORPH -> this
+            .softShadow(sh, color = glow?.copy(alpha = 0.28f) ?: g.shadow, blur = elevation, offsetY = elevation / 3)
+            .background(fill, sh)
+            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = if (g.isDark) 0.05f else 0.0f), 0.35f to Color.Transparent), sh)
+            .border(0.6.dp, if (glow != null) glow.copy(alpha = 0.45f) else g.edge, sh)
         // Cartoon: clean paper, dark ink outline, a small offset shadow.
         Frame.CARTOON -> this
             .softShadow(sh, color = g.shadow, blur = 2.dp, offsetY = 3.dp)
@@ -224,46 +173,21 @@ fun Modifier.glassSurface(shape: Shape = GlassShape, glow: Color? = null, elevat
     }
 }
 
-/** Squeezes a little when pressed (the "tactile" feel of the sample designs), like a 3D key pushed down. */
+/** Squeezes a little when pressed (the "tactile" feel of the sample designs). */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.pressable(onClick: () -> Unit, onLongClick: (() -> Unit)? = null): Modifier {
     val g = LocalGlass.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val over by source.collectIsHoveredAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && g.animations) 0.955f else 1f,
-        animationSpec = spring(dampingRatio = 0.42f, stiffness = 700f),
+        targetValue = if (pressed && g.animations) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
         label = "press",
     )
     return this
-        .graphicsLayer { scaleX = scale; scaleY = scale; rotationX = if (pressed && g.animations) 9f else 0f; cameraDistance = 16f * density }
+        .graphicsLayer { scaleX = scale; scaleY = scale }
         .combinedClickable(interactionSource = source, indication = null, onLongClick = onLongClick, onClick = onClick)
-        .graphicsLayer { alpha = if (over && !pressed) 0.92f else 1f }
-}
-
-/** A springy entrance: the item grows from slightly small with a little overshoot, [index] × [delay] ms later. */
-@Composable
-fun Modifier.staggerIn(index: Int, enabled: Boolean = true, delay: Int = 55): Modifier {
-    if (!enabled) return this
-    val g = LocalGlass.current
-    if (!g.animations) return this
-    val p = remember { Animatable(0f) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay((index * delay).coerceAtMost(330).toLong())
-        p.animateTo(1f, spring(dampingRatio = 0.64f, stiffness = 340f, visibilityThreshold = 0.001f))
-    }
-    val lift = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
-    return this.graphicsLayer {
-        val v = p.value
-        val s = 0.92f + 0.08f * v
-        scaleX = s; scaleY = s
-        alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v.coerceAtLeast(0f)) * lift
-        rotationX = (1f - v.coerceAtLeast(0f)) * -8f
-        cameraDistance = 16f * density
-    }
 }
 
 @Composable
@@ -353,11 +277,9 @@ fun GlassButton(
     val g = LocalGlass.current
     val sh = styledShape(PillShape)
     val base = if (primary) {
-        // 3D key: a lit blue face with an extruded dark side underneath (the theme's raised colors).
-        if (g.depth > 0f && g.animations) Modifier.raised(sh, g.raiseTop, g.raiseBottom, g.raiseSide, depth = 4.dp)
-        else Modifier.background(Brush.verticalGradient(listOf(g.accent, g.accent)), sh)
+        Modifier.background(g.accent, sh)
     } else {
-        Modifier.glassSurface(sh, elevation = 6.dp).background(g.accent.copy(alpha = if (g.isDark) 0.20f else 0.12f), sh)
+        Modifier.background(g.accent.copy(alpha = if (g.isDark) 0.20f else 0.12f), sh)
     }
     Row(
         modifier

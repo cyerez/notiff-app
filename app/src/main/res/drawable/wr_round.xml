@@ -1,15 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget round icon button: a raised glass disc. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:top="2dp" android:left="1dp" android:right="1dp">
-        <shape android:shape="oval">
-            <solid android:color="#FF0A1028" />
-        </shape>
-    </item>
-    <item android:bottom="2dp">
-        <shape android:shape="oval">
-            <gradient android:angle="270" android:startColor="#F2364478" android:endColor="#F21A2248" />
-            <stroke android:width="1dp" android:color="#3DFFFFFF" />
-        </shape>
-    </item>
-</layer-list>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient android:angle="270" android:startColor="#FF2A3566" android:endColor="#FF1A2248" />
+    <stroke android:width="1dp" android:color="#29FFFFFF" />
+</shape>

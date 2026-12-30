@@ -64,19 +64,6 @@ data class GlassColors(
     val moneyIn: Color = Color(0xFF3FA56B),
     val moneyOut: Color = Color(0xFFE0604E),
     val moneyOwn: Color = Color(0xFF9AA0A6),
-    /**
-     * 3D treatment (0 = flat like the old night-blue, 1 = full). It adds an extruded edge under every panel, a
-     * lit top line, a diagonal sheen and a soft ground shadow, so panels sit above the page like pieces of glass.
-     */
-    val depth: Float = 1f,
-    /** Top surface of 3D pieces: buttons, day rings, the cow coin. */
-    val raiseTop: Color = Color(0xFF4C8DFF),
-    /** Bottom of the raised surface (the gradient that makes it look rounded). */
-    val raiseBottom: Color = Color(0xFF1A3FB8),
-    /** Side wall under raised pieces (the extruded edge, like the side of a thick keycap). */
-    val raiseSide: Color = Color(0xFF0F2A7A),
-    /** Light that hits the main 3D surface from above (a soft highlight in the top half). */
-    val sheen: Color = Color.White,
 )
 
 enum class Frame { ROUND, CUT, BRASS, PIXEL, CARTOON, MORPH }
@@ -89,8 +76,8 @@ fun GlassColors.soft(c: Color): Color = if (pastel > 0f) lerp(c, paper, pastel) 
 fun effectiveStyle(s: Settings): AppStyle = if (s.style.pro && !com.rez.notif.data.ProStore.isPro) AppStyle.MIDNIGHT else s.style
 
 /**
- * Every style uses the same 3D glass template (the night-blue home with the new depth); each one brings its
- * own palette, backdrop and raised-button colors.
+ * Every style is built like night blue (glass cards with a soft shadow and a lit edge, the same home layout);
+ * each keeps its own colors and background picture.
  */
 fun themeColors(dark: Boolean, settings: Settings): GlassColors = baseColors(dark, settings).copy(frame = Frame.MORPH)
 
@@ -122,7 +109,6 @@ private fun midnightColors(dark: Boolean, animations: Boolean) = if (dark) Glass
     animations = animations, style = AppStyle.MIDNIGHT,
     glow = 0.1f, surface = Color(0xFF1C1C1E), frame = Frame.MORPH,
     moneyIn = Color(0xFF30D158), moneyOut = Color(0xFFFF453A), moneyOwn = Color(0xFF8E8E93),
-    depth = 1f, raiseTop = Color(0xFF4C8DFF), raiseBottom = Color(0xFF1F56E0), raiseSide = Color(0xFF0E2F86),
 ) else GlassColors(
     isDark = false, accent = Color(0xFF007AFF), accent2 = Color(0xFF32ADE6),
     // Day: system grouped background (soft gray), white cards.
@@ -135,148 +121,124 @@ private fun midnightColors(dark: Boolean, animations: Boolean) = if (dark) Glass
     animations = animations, style = AppStyle.MIDNIGHT,
     glow = 0.06f, surface = Color(0xFFFFFFFF),
     moneyIn = Color(0xFF248A3D), moneyOut = Color(0xFFD70015), moneyOwn = Color(0xFF8E8E93),
-    depth = 1f, raiseTop = Color(0xFF4C8DFF), raiseBottom = Color(0xFF1F56E0), raiseSide = Color(0xFF0E2F86),
 )
 
-/**
- * "شاخ گاو" original: pistachio as the main color, saffron for buttons and the daily joke, pomegranate for
- * spending. It sits on a warm cream-to-pistachio glow (day) or a plum night with pistachio light (dark).
- */
+/** "شاخ گاو" default: calm and flat. Pistachio main color, saffron for buttons and the daily joke, pomegranate for spending. */
 private fun pistachioColors(dark: Boolean, animations: Boolean) = if (!dark) GlassColors(
     isDark = false, accent = Color(0xFF7FAE5A), accent2 = Color(0xFFF2A93B),
-    bgTop = Color(0xFFFBF6E4), bgBottom = Color(0xFFE4F0D4),
-    blobs = listOf(Color(0xFFA9D18A).copy(alpha = 0.42f), Color(0xFFF7C66B).copy(alpha = 0.38f), Color(0xFFFFE7A8).copy(alpha = 0.30f)),
-    glassTop = Color(0xFFFFFEF8).copy(alpha = 0.90f), glassBottom = Color(0xFFF7F1DF).copy(alpha = 0.86f),
-    edge = Color.White.copy(alpha = 0.85f),
+    bgTop = Color(0xFFFFF8EE), bgBottom = Color(0xFFFFF8EE), blobs = emptyList(),
+    glassTop = Color(0xFFFFFFFF), glassBottom = Color(0xFFFFFFFF),
+    edge = Color(0xFF2D2236).copy(alpha = 0.07f),
     text = Color(0xFF2D2236), textDim = Color(0xFF7D7186),
-    shadow = Color(0xFF3C4A22).copy(alpha = 0.20f),
+    shadow = Color(0xFF2D2236).copy(alpha = 0.08f),
     animations = animations, style = AppStyle.PISTACHIO,
-    glow = 0.25f, surface = Color(0xFFFFFBF0),
+    glow = 0f, surface = Color(0xFFFFFFFF),
     moneyIn = Color(0xFF4E9A3A), moneyOut = Color(0xFFE0604E), moneyOwn = Color(0xFF9AA0A6),
-    depth = 1f, raiseTop = Color(0xFFB4D694), raiseBottom = Color(0xFF6E9E49), raiseSide = Color(0xFF45682A),
 ) else GlassColors(
     isDark = true, accent = Color(0xFF94C470), accent2 = Color(0xFFF2A93B),
-    bgTop = Color(0xFF211B2B), bgBottom = Color(0xFF14111C),
-    blobs = listOf(Color(0xFF94C470).copy(alpha = 0.32f), Color(0xFFF2A93B).copy(alpha = 0.22f), Color(0xFF6C4E9E).copy(alpha = 0.30f)),
-    glassTop = Color(0xFF332C40).copy(alpha = 0.88f), glassBottom = Color(0xFF261F31).copy(alpha = 0.92f),
-    edge = Color.White.copy(alpha = 0.14f),
+    bgTop = Color(0xFF1E1A24), bgBottom = Color(0xFF1E1A24), blobs = emptyList(),
+    glassTop = Color(0xFF2B2533), glassBottom = Color(0xFF2B2533),
+    edge = Color.White.copy(alpha = 0.06f),
     text = Color(0xFFF3EDF5), textDim = Color(0xFFA99FB2),
-    shadow = Color.Black.copy(alpha = 0.5f),
+    shadow = Color.Black.copy(alpha = 0.25f),
     animations = animations, style = AppStyle.PISTACHIO,
-    glow = 0.3f, surface = Color(0xFF2B2533),
+    glow = 0f, surface = Color(0xFF2B2533),
     moneyIn = Color(0xFF8BC77A), moneyOut = Color(0xFFEE7E6E), moneyOwn = Color(0xFF9AA0A6),
-    depth = 1f, raiseTop = Color(0xFFA9D486), raiseBottom = Color(0xFF5F8F3F), raiseSide = Color(0xFF33501F),
 )
 
-/** Cyberpunk HUD: red and cyan lines, cut corners in the backdrop. Dark = red-black night screen, light = pale daylight HUD. */
+/** Cyberpunk HUD: red and cyan lines, cut corners. Dark = red-black night screen, light = pale daylight HUD. */
 private fun cyberColors(dark: Boolean, animations: Boolean) = if (!dark) GlassColors(
     isDark = false, accent = Color(0xFFD7263D), accent2 = Color(0xFF00838F),
-    bgTop = Color(0xFFF6ECEC), bgBottom = Color(0xFFD4E3E6),
-    blobs = listOf(Color(0xFFD7263D).copy(alpha = 0.16f), Color(0xFF00838F).copy(alpha = 0.18f), Color(0xFFD7263D).copy(alpha = 0.08f)),
-    glassTop = Color(0xFFFFFFFF).copy(alpha = 0.90f), glassBottom = Color(0xFFEFF4F5).copy(alpha = 0.86f),
-    edge = Color(0xFFD7263D).copy(alpha = 0.55f),
+    bgTop = Color(0xFFF3ECEC), bgBottom = Color(0xFFDCE6E8), blobs = emptyList(),
+    glassTop = Color(0xFFFFFFFF).copy(alpha = 0.94f), glassBottom = Color(0xFFF4F7F8).copy(alpha = 0.94f),
+    edge = Color(0xFFD7263D).copy(alpha = 0.7f),
     text = Color(0xFF1B1F22), textDim = Color(0xFF7A4B50),
-    shadow = Color(0xFF7A1F2B).copy(alpha = 0.22f),
+    shadow = Color.Transparent,
     animations = animations, style = AppStyle.CYBER,
     glow = 0.5f, frame = Frame.CUT, backdrop = Backdrop.CYBER, surface = Color(0xFFFFFFFF),
-    depth = 1f, raiseTop = Color(0xFFF04A5E), raiseBottom = Color(0xFFB51A30), raiseSide = Color(0xFF6E0E1C),
 ) else GlassColors(
     isDark = true, accent = Color(0xFFFF5C5C), accent2 = Color(0xFF5CE1E6),
-    bgTop = Color(0xFF2A0F14), bgBottom = Color(0xFF0B1418),
-    blobs = listOf(Color(0xFFFF5C5C).copy(alpha = 0.26f), Color(0xFF5CE1E6).copy(alpha = 0.22f), Color(0xFFFF5C5C).copy(alpha = 0.14f)),
-    glassTop = Color(0xFF1E282D).copy(alpha = 0.86f), glassBottom = Color(0xFF141B1F).copy(alpha = 0.90f),
-    edge = Color(0xFFFF5C5C).copy(alpha = 0.60f),
+    bgTop = Color(0xFF2A0F14), bgBottom = Color(0xFF0B1418), blobs = emptyList(),
+    glassTop = Color(0xFF1A2226).copy(alpha = 0.92f), glassBottom = Color(0xFF141B1F).copy(alpha = 0.92f),
+    edge = Color(0xFFFF5C5C).copy(alpha = 0.75f),
     text = Color(0xFFF2E6E6), textDim = Color(0xFFB07A7A),
-    shadow = Color.Black.copy(alpha = 0.6f),
+    shadow = Color.Transparent,
     animations = animations, style = AppStyle.CYBER,
     glow = 0.8f, frame = Frame.CUT, backdrop = Backdrop.CYBER, surface = Color(0xFF1A2226),
-    depth = 1f, raiseTop = Color(0xFFFF6B6B), raiseBottom = Color(0xFFC92A36), raiseSide = Color(0xFF7A1220),
 )
 
 /** Steampunk: dark leather and brass outside, parchment cards with brown ink. */
 private fun steamColors(dark: Boolean, animations: Boolean) = if (dark) {
     GlassColors(
         isDark = true, accent = Color(0xFFD4A24C), accent2 = Color(0xFFB8452F),
-        bgTop = Color(0xFF33231A), bgBottom = Color(0xFF110B07),
-        blobs = listOf(Color(0xFFD4A24C).copy(alpha = 0.26f), Color(0xFFB8452F).copy(alpha = 0.22f), Color(0xFFE0A050).copy(alpha = 0.16f)),
-        glassTop = Color(0xFF44301F).copy(alpha = 0.90f), glassBottom = Color(0xFF2E2118).copy(alpha = 0.94f),
-        edge = Color(0xFFC9963F).copy(alpha = 0.75f),
+        bgTop = Color(0xFF2B1D14), bgBottom = Color(0xFF120C08), blobs = emptyList(),
+        glassTop = Color(0xFF3A2A1E).copy(alpha = 0.95f), glassBottom = Color(0xFF2E2118).copy(alpha = 0.95f),
+        edge = Color(0xFFC9963F),
         text = Color(0xFFF3E3C3), textDim = Color(0xFFC2A57A),
-        shadow = Color.Black.copy(alpha = 0.6f),
+        shadow = Color.Black.copy(alpha = 0.5f),
         animations = animations, style = AppStyle.STEAM,
-        glow = 0.45f, pastel = 0.2f, paper = Color(0xFFE9D5AE), frame = Frame.BRASS, backdrop = Backdrop.STEAM,
+        glow = 0.35f, pastel = 0.2f, paper = Color(0xFFE9D5AE), frame = Frame.BRASS, backdrop = Backdrop.STEAM,
         surface = Color(0xFF3A2A1E),
-        depth = 1f, raiseTop = Color(0xFFE2B864), raiseBottom = Color(0xFFA87424), raiseSide = Color(0xFF5E3E12),
     )
 } else {
     GlassColors(
         isDark = false, accent = Color(0xFFA0522D), accent2 = Color(0xFFB8862B),
-        bgTop = Color(0xFFF4E6C6), bgBottom = Color(0xFFC9A46B),
-        blobs = listOf(Color(0xFFE8C77A).copy(alpha = 0.40f), Color(0xFFB8452F).copy(alpha = 0.14f), Color(0xFFFFE9B0).copy(alpha = 0.30f)),
-        glassTop = Color(0xFFFBF3DF).copy(alpha = 0.92f), glassBottom = Color(0xFFEBDCBC).copy(alpha = 0.90f),
-        edge = Color(0xFFB8862B).copy(alpha = 0.8f),
+        bgTop = Color(0xFFF0DFBC), bgBottom = Color(0xFFCFAE7A), blobs = emptyList(),
+        glassTop = Color(0xFFF6EBD3).copy(alpha = 0.97f), glassBottom = Color(0xFFEBDCBC).copy(alpha = 0.97f),
+        edge = Color(0xFFB8862B),
         text = Color(0xFF3B2416), textDim = Color(0xFF7A5A3E),
-        shadow = Color(0xFF3A2414).copy(alpha = 0.34f),
+        shadow = Color.Black.copy(alpha = 0.45f),
         animations = animations, style = AppStyle.STEAM,
         glow = 0.25f, pastel = 0.35f, paper = Color(0xFFF6EBD3), frame = Frame.BRASS, backdrop = Backdrop.STEAM,
         surface = Color(0xFFF6EBD3),
-        depth = 1f, raiseTop = Color(0xFFE6C27A), raiseBottom = Color(0xFFA87424), raiseSide = Color(0xFF5E3E12),
     )
 }
 
-/** Retro pixel: chunky panels in the new depth look. Dark = black screen and lime; light = old handheld green-grey. */
+/** Retro pixel: square panels with thick outlines. Dark = black screen and lime; light = old handheld green-grey. */
 private fun retroColors(dark: Boolean, animations: Boolean) = if (!dark) GlassColors(
     isDark = false, accent = Color(0xFF3F6E12), accent2 = Color(0xFF1F6F8B),
-    bgTop = Color(0xFFE3EAD0), bgBottom = Color(0xFFBCCB98),
-    blobs = listOf(Color(0xFF9FBF6A).copy(alpha = 0.30f), Color(0xFF7FC6B5).copy(alpha = 0.20f), Color(0xFFE8D98A).copy(alpha = 0.22f)),
-    glassTop = Color(0xFFF8FBEE).copy(alpha = 0.92f), glassBottom = Color(0xFFE9EFD8).copy(alpha = 0.90f),
-    edge = Color(0xFF26301A).copy(alpha = 0.85f),
+    bgTop = Color(0xFFDCE4C4), bgBottom = Color(0xFFC3CEA2), blobs = emptyList(),
+    glassTop = Color(0xFFF3F6E6), glassBottom = Color(0xFFF3F6E6),
+    edge = Color(0xFF26301A),
     text = Color(0xFF1C2414), textDim = Color(0xFF5B6748),
-    shadow = Color(0xFF26301A).copy(alpha = 0.55f),
+    shadow = Color(0xFF26301A).copy(alpha = 0.85f),
     animations = animations, style = AppStyle.RETRO,
     glow = 0.3f, frame = Frame.PIXEL, backdrop = Backdrop.PIXEL, surface = Color(0xFFF3F6E6),
-    depth = 1f, raiseTop = Color(0xFF7FB33D), raiseBottom = Color(0xFF3F6E12), raiseSide = Color(0xFF223B08),
 ) else GlassColors(
     isDark = true, accent = Color(0xFFB6F23C), accent2 = Color(0xFF7DD3FC),
-    bgTop = Color(0xFF0D0F10), bgBottom = Color(0xFF191C20),
-    blobs = listOf(Color(0xFFB6F23C).copy(alpha = 0.22f), Color(0xFF7DD3FC).copy(alpha = 0.20f), Color(0xFFB6F23C).copy(alpha = 0.10f)),
-    glassTop = Color(0xFF22262A).copy(alpha = 0.90f), glassBottom = Color(0xFF171A1D).copy(alpha = 0.94f),
-    edge = Color(0xFF6A737A).copy(alpha = 0.8f),
+    bgTop = Color(0xFF0C0D0E), bgBottom = Color(0xFF151719), blobs = emptyList(),
+    glassTop = Color(0xFF1C1F21), glassBottom = Color(0xFF1C1F21),
+    edge = Color(0xFF4A5056),
     text = Color(0xFFE8ECEF), textDim = Color(0xFF8A939A),
-    shadow = Color.Black.copy(alpha = 0.8f),
+    shadow = Color.Black.copy(alpha = 0.9f),
     animations = animations, style = AppStyle.RETRO,
     glow = 0.6f, frame = Frame.PIXEL, backdrop = Backdrop.PIXEL, surface = Color(0xFF1C1F21),
-    depth = 1f, raiseTop = Color(0xFFC8FA54), raiseBottom = Color(0xFF7FB320), raiseSide = Color(0xFF3C5A0C),
 )
 
 /** A calm meadow in the style of hand-drawn animated films (original art): sky, clouds, hills, a big tree. */
 private fun meadowColors(dark: Boolean, animations: Boolean) = if (dark) {
     GlassColors(
         isDark = true, accent = Color(0xFF9BD4A0), accent2 = Color(0xFFF6D56B),
-        bgTop = Color(0xFF14203F), bgBottom = Color(0xFF1C3A2E),
-        blobs = listOf(Color(0xFF6FA8E0).copy(alpha = 0.28f), Color(0xFF9BD4A0).copy(alpha = 0.24f), Color(0xFFF6D56B).copy(alpha = 0.16f)),
-        glassTop = Color(0xFF22304D).copy(alpha = 0.86f), glassBottom = Color(0xFF1A2938).copy(alpha = 0.90f),
-        edge = Color(0xFFA9C4E6).copy(alpha = 0.22f),
+        bgTop = Color(0xFF14203F), bgBottom = Color(0xFF1C3A2E), blobs = emptyList(),
+        glassTop = Color(0xFF1F2B45).copy(alpha = 0.9f), glassBottom = Color(0xFF1B2A3A).copy(alpha = 0.9f),
+        edge = Color(0xFF0B1120),
         text = Color(0xFFEAF2F8), textDim = Color(0xFFA7B8C9),
-        shadow = Color.Black.copy(alpha = 0.5f),
+        shadow = Color.Black.copy(alpha = 0.35f),
         animations = animations, style = AppStyle.MEADOW,
-        glow = 0.35f, pastel = 0.2f, paper = Color(0xFFDCE7F0), frame = Frame.CARTOON, backdrop = Backdrop.MEADOW,
+        glow = 0.3f, pastel = 0.2f, paper = Color(0xFFDCE7F0), frame = Frame.CARTOON, backdrop = Backdrop.MEADOW,
         surface = Color(0xFF1F2B45),
-        depth = 1f, raiseTop = Color(0xFFA9DDAE), raiseBottom = Color(0xFF4C8E5A), raiseSide = Color(0xFF234A2C),
     )
 } else {
     GlassColors(
         isDark = false, accent = Color(0xFF3E8E5A), accent2 = Color(0xFFE77B5C),
-        bgTop = Color(0xFF9FD3EE), bgBottom = Color(0xFF8CCB7E),
-        blobs = listOf(Color(0xFFFFF2C4).copy(alpha = 0.50f), Color(0xFF8FD0F0).copy(alpha = 0.40f), Color(0xFFC8E8A8).copy(alpha = 0.35f)),
-        glassTop = Color(0xFFFFFEF8).copy(alpha = 0.90f), glassBottom = Color(0xFFF1F3E4).copy(alpha = 0.88f),
-        edge = Color.White.copy(alpha = 0.9f),
+        bgTop = Color(0xFF9FD3EE), bgBottom = Color(0xFF8CCB7E), blobs = emptyList(),
+        glassTop = Color(0xFFFFFEF8).copy(alpha = 0.95f), glassBottom = Color(0xFFF8F6EC).copy(alpha = 0.95f),
+        edge = Color(0xFF3D4B52),
         text = Color(0xFF2C3A40), textDim = Color(0xFF6A7B82),
-        shadow = Color(0xFF1F3A44).copy(alpha = 0.24f),
+        shadow = Color(0xFF2C3A40).copy(alpha = 0.18f),
         animations = animations, style = AppStyle.MEADOW,
         glow = 0.25f, pastel = 0.3f, paper = Color(0xFFFFFEF8), frame = Frame.CARTOON, backdrop = Backdrop.MEADOW,
         surface = Color(0xFFFFFEF8),
-        depth = 1f, raiseTop = Color(0xFF6FC28A), raiseBottom = Color(0xFF2F7A4A), raiseSide = Color(0xFF174A28),
     )
 }
 
@@ -296,12 +258,9 @@ private fun seasonColors(dark: Boolean, choice: Season, animations: Boolean): Gl
     }
     if (dark) {
         val night = scene.atNight()
-        val na = lerp(accent, Color.White, 0.2f)
         return peachColors(true, animations).copy(
-            accent = na, accent2 = lerp(accent2, Color.White, 0.2f),
+            accent = lerp(accent, Color.White, 0.2f), accent2 = lerp(accent2, Color.White, 0.2f),
             scene = night, style = AppStyle.SEASONS, bgTop = night.skyTop, bgBottom = night.groundFront,
-            raiseTop = lerp(na, Color.White, 0.25f), raiseBottom = lerp(na, Color.Black, 0.25f), raiseSide = lerp(na, Color.Black, 0.65f),
-            blobs = listOf(na.copy(alpha = 0.26f), accent2.copy(alpha = 0.20f), Color(0xFF1E1830).copy(alpha = 0.30f)),
         )
     }
     return peachColors(false, animations).copy(
@@ -309,36 +268,30 @@ private fun seasonColors(dark: Boolean, choice: Season, animations: Boolean): Gl
         bgTop = scene.skyTop, bgBottom = scene.groundFront,
         text = Color(0xFF3B3940), textDim = Color(0xFF7A7682),
         glassTop = Color(0xFFFFFDFB).copy(alpha = 0.88f), glassBottom = Color(0xFFFBF8F5).copy(alpha = 0.8f),
-        raiseTop = lerp(accent, Color.White, 0.28f), raiseBottom = lerp(accent, Color.Black, 0.18f), raiseSide = lerp(accent, Color.Black, 0.55f),
-        blobs = listOf(accent.copy(alpha = 0.20f), accent2.copy(alpha = 0.16f), Color.White.copy(alpha = 0.25f)),
     )
 }
 
 private fun peachColors(dark: Boolean, animations: Boolean): GlassColors = if (dark) {
     GlassColors(
         isDark = true, accent = Color(0xFFF2A07E), accent2 = Color(0xFFC98BB0),
-        bgTop = PeachNight.skyTop, bgBottom = PeachNight.groundFront,
-        blobs = listOf(Color(0xFFF2A07E).copy(alpha = 0.24f), Color(0xFFC98BB0).copy(alpha = 0.26f), Color(0xFF6E4A8A).copy(alpha = 0.30f)),
+        bgTop = PeachNight.skyTop, bgBottom = PeachNight.groundFront, blobs = emptyList(),
         glassTop = Color(0xFF2E2640).copy(alpha = 0.84f), glassBottom = Color(0xFF2A2236).copy(alpha = 0.76f),
         edge = Color.White.copy(alpha = 0.16f),
         text = Color(0xFFF8ECE4), textDim = Color(0xFFC2AAB5),
-        shadow = Color.Black.copy(alpha = 0.45f),
+        shadow = Color.Black.copy(alpha = 0.4f),
         animations = animations, style = AppStyle.PEACH,
         glow = 0.45f, pastel = 0.15f, paper = Color(0xFFF3D9CF), scene = PeachNight,
-        depth = 1f, raiseTop = Color(0xFFF7B495), raiseBottom = Color(0xFFC76E88), raiseSide = Color(0xFF6E3550),
     )
 } else {
     GlassColors(
         isDark = false, accent = Color(0xFFEE8466), accent2 = Color(0xFFF5B38C),
-        bgTop = PeachDay.skyTop, bgBottom = PeachDay.groundFront,
-        blobs = listOf(Color(0xFFFFD9C4).copy(alpha = 0.50f), Color(0xFFF7A98F).copy(alpha = 0.28f), Color(0xFFFFF1E0).copy(alpha = 0.40f)),
+        bgTop = PeachDay.skyTop, bgBottom = PeachDay.groundFront, blobs = emptyList(),
         glassTop = Color(0xFFFFF8F3).copy(alpha = 0.88f), glassBottom = Color(0xFFFFF1E8).copy(alpha = 0.8f),
         edge = Color.White.copy(alpha = 0.9f),
         text = Color(0xFF4A3634), textDim = Color(0xFF8E716B),
-        shadow = Color(0xFF7A4B3E).copy(alpha = 0.22f),
+        shadow = Color(0xFF7A4B3E).copy(alpha = 0.16f),
         animations = animations, style = AppStyle.PEACH,
         glow = 0.35f, pastel = 0.3f, paper = Color(0xFFFFF4EC), scene = PeachDay,
-        depth = 1f, raiseTop = Color(0xFFF5A98C), raiseBottom = Color(0xFFD0664A), raiseSide = Color(0xFF7A3524),
     )
 }
 
@@ -357,7 +310,6 @@ fun glassColors(dark: Boolean, accent: Accent, animations: Boolean): GlassColors
             text = Color(0xFFF1F5F9), textDim = Color(0xFF94A3B8),
             shadow = Color.Black.copy(alpha = 0.5f),
             animations = animations,
-            depth = 1f, raiseTop = lerp(a, Color.White, 0.18f), raiseBottom = lerp(a, Color.Black, 0.22f), raiseSide = lerp(a, Color.Black, 0.62f),
         )
     } else {
         GlassColors(
@@ -369,7 +321,6 @@ fun glassColors(dark: Boolean, accent: Accent, animations: Boolean): GlassColors
             text = Color(0xFF0F172A), textDim = Color(0xFF64748B),
             shadow = Color(0xFF1E293B).copy(alpha = 0.18f),
             animations = animations,
-            depth = 1f, raiseTop = lerp(a, Color.White, 0.22f), raiseBottom = lerp(a, Color.Black, 0.16f), raiseSide = lerp(a, Color.Black, 0.55f),
         )
     }
 }

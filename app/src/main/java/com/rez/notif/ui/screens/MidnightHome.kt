@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,14 +58,10 @@ import com.rez.notif.ui.components.BankBadge
 import com.rez.notif.ui.components.subhead
 import com.rez.notif.ui.components.BankNameDialog
 import com.rez.notif.ui.components.softShadow
-import com.rez.notif.ui.components.extrude
-import com.rez.notif.ui.components.pressable
-import com.rez.notif.ui.components.raised
 import com.rez.notif.ui.components.fa
 import com.rez.notif.ui.components.shortTime
 import com.rez.notif.ui.theme.Lalezar
 import com.rez.notif.ui.theme.LocalGlass
-import com.rez.notif.ui.theme.soft
 
 /*
  * The home of the "آبی شب (آزمایشی)" test style: a blue balance card at the top, bank cards that look like
@@ -82,17 +77,12 @@ fun HomeTopRow(onSettings: (() -> Unit)? = null) {
     var showSecret by remember { mutableStateOf(false) }
     val taps = remember { com.rez.notif.classify.Pro.TapCounter(7, 3000L) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        // The cow sits on a small raised glass coin, the app's "logo keycap".
-        Box(
-            Modifier.size(40.dp)
-                .then(if (g.depth > 0f) Modifier.raised(CircleShape, g.raiseTop, g.raiseBottom, g.raiseSide, depth = 3.dp) else Modifier.clip(CircleShape).background(g.accent))
-                .clickable(androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
-                    if (taps.tap(System.currentTimeMillis())) showSecret = true
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(painterResource(R.drawable.cow_cut), null, Modifier.size(26.dp))
-        }
+        Image(
+            painterResource(R.drawable.cow_cut), null,
+            Modifier.size(34.dp).clickable(androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
+                if (taps.tap(System.currentTimeMillis())) showSecret = true
+            },
+        )
         Spacer(Modifier.width(8.dp))
         Text(t("شاخ گاو"), color = g.text, fontFamily = Lalezar, fontSize = 22.sp)
         Spacer(Modifier.weight(1f))
@@ -120,31 +110,16 @@ fun MidnightHeader(v: Repository.HomeView?, jokes: Boolean) {
 @Composable
 fun HeroCard(v: Repository.HomeView?, jokes: Boolean, modifier: Modifier = Modifier) {
     val g = LocalGlass.current
-    val shape = RoundedCornerShape(28.dp)
-    val top = g.raiseTop
-    val bottom = g.raiseBottom
+    val shape = RoundedCornerShape(26.dp)
     Column(
         modifier.fillMaxWidth()
-            .softShadow(shape, Color.Black.copy(alpha = if (g.isDark) 0.5f else 0.22f), blur = 18.dp, offsetY = 9.dp)
-            .extrude(shape, g.raiseSide, 7.dp, g.raiseSide, 12.dp, spread = 3.dp)
+            .softShadow(shape, Color.Black.copy(alpha = if (g.isDark) 0.45f else 0.12f), blur = 14.dp, offsetY = 6.dp)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(top, lerpTo(top, bottom, 0.55f), bottom)))
-            // A soft light from the top-left: the "thickness" of the card.
-            .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.30f), Color.Transparent), center = Offset(90f, 20f), radius = 700f))
-            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.14f), 0.3f to Color.Transparent, 0.82f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.20f)))
-            .border(1.2.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.70f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.28f))), shape)
-            .padding(vertical = 14.dp, horizontal = 18.dp),
+            .background(Brush.verticalGradient(listOf(g.accent, lerpTo(g.accent, Color(0xFF0B1230), 0.42f))))
+            .padding(vertical = 14.dp, horizontal = 16.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // A tiny raised chip, like the card's glass badge.
-            Box(
-                Modifier.size(30.dp).raised(RoundedCornerShape(10.dp), Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.10f), g.raiseSide.copy(alpha = 0.7f), depth = 2.dp, rim = Color.White.copy(alpha = 0.8f)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(androidx.compose.material.icons.Icons.Rounded.AccountBalance, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
-            Spacer(Modifier.width(8.dp))
-            Text(t("موجودی همه‌ی حساب‌ها"), style = MaterialTheme.typography.subhead(), color = Color.White.copy(alpha = 0.84f))
-        }
+        Text(t("موجودی همه‌ی حساب‌ها"), style = MaterialTheme.typography.subhead(), color = Color.White.copy(alpha = 0.78f))
         Spacer(Modifier.height(4.dp))
         if (v == null) { Spacer(Modifier.height(60.dp)); return@Column }
         // The currency is part of the same line, so it never wraps letter by letter next to a long amount.
@@ -154,7 +129,7 @@ fun HeroCard(v: Repository.HomeView?, jokes: Boolean, modifier: Modifier = Modif
             Text(
                 if (l.perDay > 0) t("تا آخر ماه روزی ") + shortToman(l.perDay * 10) + t(" می‌تونی خرج کنی")
                 else t("این ماه از برنامه‌ت بیشتر خرج شده"),
-                style = MaterialTheme.typography.subhead(), color = Color.White.copy(alpha = 0.88f),
+                style = MaterialTheme.typography.subhead(), color = Color.White.copy(alpha = 0.86f),
             )
         }
         JokePill(v, jokes, onBlue = true)
@@ -210,22 +185,19 @@ fun MidnightActions(nav: Navigator) {
     }
 }
 
-/** Minimal: a raised 3D glass disc with a thin icon in the theme color. */
+/** Minimal: a see-through glass circle with a thin edge and a thin icon in the theme color. */
 @Composable
 private fun QuickAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     val g = LocalGlass.current
-    val shape = CircleShape
-    val three = g.depth > 0f && g.animations
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp).pressable(onClick).padding(vertical = 4.dp)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 4.dp)) {
         Box(
-            Modifier.size(50.dp)
-                .then(
-                    if (three) Modifier.raised(shape, g.soft(g.accent).copy(alpha = if (g.isDark) 0.42f else 0.30f), g.soft(g.accent).copy(alpha = if (g.isDark) 0.20f else 0.16f), g.raiseSide.copy(alpha = if (g.isDark) 0.85f else 0.55f), depth = 3.dp, rim = Color.White.copy(alpha = 0.55f))
-                    else Modifier.clip(shape).background(g.accent.copy(alpha = 0.10f)).border(1.dp, g.accent.copy(alpha = 0.35f), shape)
-                ),
+            Modifier.size(48.dp)
+                .clip(CircleShape)
+                .background(if (g.isDark) Color.White.copy(alpha = 0.07f) else g.accent.copy(alpha = 0.08f))
+                .border(1.dp, g.accent.copy(alpha = 0.35f), CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = if (g.isDark) Color.White else g.accent, modifier = Modifier.size(22.dp)) }
-        Spacer(Modifier.height(6.dp))
+        ) { Icon(icon, null, tint = g.accent, modifier = Modifier.size(22.dp)) }
+        Spacer(Modifier.height(5.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, color = g.textDim, maxLines = 1)
     }
 }

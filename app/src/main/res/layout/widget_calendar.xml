@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Calendar widget ("2027" look). One layout that fits whatever height the launcher gives it: a blue 3D hero with
-     today's Persian date (the big date and the five day circles only show when there is room), raised gold/dollar/coin
-     pills, a glass "what's next" card that takes the rest of the height, and 3D buttons.
+<!-- Calendar widget. One layout that fits whatever height the launcher gives it: a blue hero with
+     today's Persian date (the big date and the five day circles only show when there is room), flat gold/dollar/coin
+     pills, a glass "what's next" card that takes the rest of the height, and round buttons.
      Filled by CalendarWidget; classify/WidgetSize decides which rows show. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/cal_root"
@@ -9,24 +9,6 @@
     android:layout_height="match_parent"
     android:background="@drawable/wr_bg"
     android:layoutDirection="rtl">
-
-    <!-- decorative floating orbs: soft blue light, like glass spheres -->
-    <ImageView
-        android:layout_width="72dp"
-        android:layout_height="72dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="-16dp"
-        android:layout_marginEnd="-12dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/wr_orb" />
-    <ImageView
-        android:layout_width="46dp"
-        android:layout_height="46dp"
-        android:layout_gravity="bottom|start"
-        android:layout_marginStart="-8dp"
-        android:layout_marginBottom="44dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/wr_orb" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -37,21 +19,11 @@
         android:paddingEnd="7dp"
         android:paddingBottom="7dp">
 
-        <!-- Blue 3D hero card: date, weekday pill, year/occasion pill, next five days -->
+        <!-- Blue hero card: date, weekday pill, year/occasion pill, next five days -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/wr_panel">
-
-            <!-- light spot on top of the face -->
-            <ImageView
-                android:layout_width="100dp"
-                android:layout_height="56dp"
-                android:layout_gravity="top|start"
-                android:layout_marginStart="8dp"
-                android:layout_marginTop="-5dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/wr_glow" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -145,7 +117,7 @@
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Gold and dollar: three raised glass pills; tapping them fetches fresh prices -->
+        <!-- Gold and dollar: three flat glass pills; tapping them fetches fresh prices -->
         <LinearLayout
             android:id="@+id/cal_prices"
             android:layout_width="match_parent"
@@ -224,7 +196,7 @@
                 android:textSize="14sp" />
         </LinearLayout>
 
-        <!-- Buttons: two raised round buttons and two raised pills -->
+        <!-- Buttons: two round buttons and two pills -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
