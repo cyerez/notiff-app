@@ -6,7 +6,8 @@
 web/
   index.html            لندینگ معرفی اپ (فارسی، RTL)
   privacy.html          صفحهٔ حریم خصوصی
-  css/landing.css       استایل لندینگ و صفحهٔ حقوقی
+  css/landing.css       استایل لندینگ و صفحهٔ حقوقی (سایه‌های بریده، رنگ‌بندی سبز/زعفرانی/بادمجانی)
+  js/landing.js         قیمت زندهٔ دلار/طلا/سکه در کاشی قیمت‌ها از /api/prices (فایل جدا به‌خاطر CSP)
   fonts/                Vazirmatn (400/500/700) و Lalezar — خودمیزبان
   assets/               لوگو، ماسکوت (cow-cut)، آیکون‌ها و اسکرین‌شات‌های اپ اندروید (assets/shots)
   app/                  وب‌اپ (PWA)
